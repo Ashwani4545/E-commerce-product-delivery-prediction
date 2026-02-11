@@ -3,7 +3,7 @@
 An **end-to-end, production-ready Machine Learning system** that predicts whether an e-commerce order will be **delivered on time or delayed** *before dispatch*.
 
 This project integrates **Machine Learning, MLOps, APIs, dashboards, and deployable architecture** to help e-commerce businesses reduce SLA breaches, refunds, and customer dissatisfaction.
-
+(Add the weather and customer past order history and if he/she is new customer then )
 ---
 
 ## 📌 Problem Statement
