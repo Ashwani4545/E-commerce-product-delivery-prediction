@@ -1,6 +1,8 @@
 # Seven-task project readiness tracker
 
-Last reviewed: 2026-12-03\n\nLatest verified GitHub Actions run: [26 tests passed; training/evaluation and feature audit successful](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/47170611024).
+Last reviewed: 2026-12-03
+
+Latest verified GitHub Actions run: [26 tests passed; training/evaluation and feature audit successful](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/47170611024).
 
 | # | Workstream | Repository work | Remaining dependency |
 |---:|---|---|---|
