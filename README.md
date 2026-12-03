@@ -3,7 +3,7 @@
 ![CI](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 
-A leakage-aware machine-learning project that investigates whether order details available at checkout can predict a delivery delay.
+A leakage-aware machine-learning project investigating whether order-time information can predict a logistics SLA breach. The supplied workbook's `shipping_date` meaning is not documented, so its current target is treated as a provisional order-to-shipping interval.
 
 > **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (chronological holdout ROC-AUC is approximately 0.49–0.51). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available as an integration demo, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
 
@@ -19,12 +19,12 @@ A leakage-aware machine-learning project that investigates whether order details
 
 ## Problem and target
 
-The target is defined as an order taking **more than 5 whole days** from `order_date` to `shipping_date`:
+The current workbook supports only a **provisional order-to-shipping interval target**: more than 5 whole days from `order_date` to `shipping_date`. It is not yet verified as customer delivery lateness.
 
 - `delivery_delayed = 1`: elapsed days > 5
 - `delivery_delayed = 0`: elapsed days <= 5
 
-The supplied workbook's `delivery_days` and `delivery_delayed` columns agree exactly with this definition. `shipping_date` is used only to construct the historical label and is never passed to the model. **Confirm the business meaning of `shipping_date`:** if it is the dispatch date rather than the customer's receipt date, this target measures order-to-dispatch delay, not end-to-end delivery delay.
+The supplied workbook's `delivery_days` and `delivery_delayed` columns agree exactly with this arithmetic definition. `shipping_date` is used only to construct the historical label and is never passed to the model. Its business meaning is unconfirmed. The presence of `Pending`, `Shipped`, and `Returned` statuses also means these rows must not automatically be treated as completed customer deliveries.
 
 ## Dataset audit
 
@@ -81,10 +81,10 @@ python -m pipelines.train
 Or supply another CSV/XLSX file:
 
 ```bash
-python -m pipelines.train --data path/to/orders.xlsx --sla-days 5
+python -m pipelines.train --data path/to/orders.xlsx --sla-days 5 --shipping-date-meaning unconfirmed
 ```
 
-The script validates the target against the SLA definition, excludes post-outcome fields, compares models against a baseline, and writes an evaluation report. It saves `models/delivery_delay_model.joblib` **only if** a candidate achieves ROC-AUC >= 0.55 and beats the baseline by more than 0.02. Otherwise it removes any stale model artifact and reports that no deployable model was found.
+The script validates the arithmetic target, excludes post-outcome fields, compares models against a baseline, and writes an evaluation report. By default, `--shipping-date-meaning unconfirmed` prevents model artifact creation even if a metric gate is met. Only set `dispatch` or `delivery` after the source-data owner confirms what `shipping_date` represents. A model is still saved only if it achieves ROC-AUC >= 0.55 and beats the baseline by more than 0.02.
 
 ## API and interface
 
@@ -128,11 +128,11 @@ With the current dataset, no model is expected, so the API readiness check will 
 
 ## What would make this project genuinely predictive?
 
-Collect operational data that is known before dispatch and has a plausible relationship with delay, such as warehouse/fulfilment location, carrier, promised delivery window, inventory availability, warehouse backlog, destination region, carrier service level, dispatch cutoff, and historical carrier/route performance computed strictly from earlier records. Use a chronological holdout and evaluate calibration, precision/recall at an operational threshold, and performance across time and segments.
+Use the new source-data templates in `data/templates/` and validate owner-supplied files before model work:\n\n```bash\npython -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv\n```\n\nCollect real operational data known at the prediction timestamp, including promised delivery time, warehouse/carrier/service level, inventory status, tracking events, and timestamped backlog snapshots. The templates are schemas only; they contain no fabricated examples or outcomes. Use a chronological holdout and evaluate calibration, precision/recall at an operational threshold, and performance across time and segments.
 
 ## Limitations
 
-- The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented. The meaning of `shipping_date` also needs confirmation.
+- The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented. The meaning of `shipping_date` is unconfirmed, and several status values do not represent completed deliveries.
 - No independent external validation dataset is available.
 - The current model candidates perform at chance level, so no trained artifact is shipped.
 - A single chronological holdout is preliminary evidence, not proof of generalization.
