@@ -12,7 +12,7 @@ Request an export from the actual order-management / warehouse-management / carr
 2. **Events:** order key, event type, event timestamp with timezone, source system, event code. At minimum include order accepted, picked, packed, dispatched, cancelled and returned where applicable.
 3. **Snapshots:** timestamped warehouse backlog/capacity and carrier/route performance snapshots. Each snapshot must be timestamped so historical values can be reconstructed as they were known at prediction time.
 
-Use the blank schemas in `data/templates/`. The event table must contain the authoritative `dispatched` event. The business owner must define whether dispatch means carrier handover or another operational milestone.
+Use the blank schemas in `data/templates/`. The event table must contain the authoritative `dispatched` event. The builder currently uses the earliest dispatch event per order. The business owner must confirm whether an order is considered dispatched on its first parcel dispatch or only after all split parcels have left the warehouse, and whether dispatch means carrier handover or another operational milestone.
 
 ## Privacy and quality
 
