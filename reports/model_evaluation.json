@@ -29,13 +29,18 @@
     "1": 2861
   },
   "split": {
-    "test_size": 0.2,
-    "random_state": 42,
-    "stratified": true
+    "method": "chronological",
+    "train_fraction": 0.8,
+    "shuffle": false,
+    "test_rows": 2000,
+    "test_class_counts": {
+      "0": 1442,
+      "1": 558
+    }
   },
   "metrics": {
     "majority_baseline": {
-      "accuracy": 0.714,
+      "accuracy": 0.721,
       "balanced_accuracy": 0.5,
       "precision": 0,
       "recall": 0,
@@ -43,66 +48,66 @@
       "roc_auc": 0.5,
       "confusion_matrix": [
         [
-          1428,
+          1442,
           0
         ],
         [
-          572,
+          558,
           0
         ]
       ]
     },
     "logistic_regression": {
-      "accuracy": 0.5195,
-      "balanced_accuracy": 0.5037,
-      "precision": 0.2893,
-      "recall": 0.4668,
-      "f1": 0.3572,
-      "roc_auc": 0.4989,
+      "accuracy": 0.5,
+      "balanced_accuracy": 0.4907,
+      "precision": 0.2712,
+      "recall": 0.4695,
+      "f1": 0.3438,
+      "roc_auc": 0.5076,
       "confusion_matrix": [
         [
-          772,
-          656
+          738,
+          704
         ],
         [
-          305,
-          267
+          296,
+          262
         ]
       ]
     },
     "random_forest": {
-      "accuracy": 0.655,
-      "balanced_accuracy": 0.5006,
-      "precision": 0.2878,
-      "recall": 0.1399,
-      "f1": 0.1882,
-      "roc_auc": 0.4809,
+      "accuracy": 0.6555,
+      "balanced_accuracy": 0.4991,
+      "precision": 0.2765,
+      "recall": 0.1452,
+      "f1": 0.1904,
+      "roc_auc": 0.494,
       "confusion_matrix": [
         [
           1230,
-          198
+          212
         ],
         [
-          492,
-          80
+          477,
+          81
         ]
       ]
     },
     "extra_trees": {
-      "accuracy": 0.5675,
-      "balanced_accuracy": 0.4985,
-      "precision": 0.2842,
-      "recall": 0.3374,
-      "f1": 0.3086,
-      "roc_auc": 0.4922,
+      "accuracy": 0.5775,
+      "balanced_accuracy": 0.5082,
+      "precision": 0.2887,
+      "recall": 0.3513,
+      "f1": 0.3169,
+      "roc_auc": 0.5102,
       "confusion_matrix": [
         [
-          942,
-          486
+          959,
+          483
         ],
         [
-          379,
-          193
+          362,
+          196
         ]
       ]
     }
