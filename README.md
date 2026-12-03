@@ -46,7 +46,7 @@ Excluded: dispatch date, elapsed days, status, target, identifiers and address s
 
 ## Evaluation
 
-A chronological 80/20 holdout compares a majority baseline, Logistic Regression, Random Forest and Extra Trees. None of the ML candidates achieved useful discrimination; ROC-AUC remained close to chance.
+A chronological 80/20 holdout compares a majority/prior baseline with Logistic Regression, Random Forest, Extra Trees, Gradient Boosting and HistGradientBoosting. None of the ML candidates achieved useful discrimination; ROC-AUC remained close to chance.
 
 The majority baseline's 71.4% accuracy simply predicts that every order will dispatch within five days and misses every order taking longer. Accuracy alone is misleading. See [model evaluation](reports/model_evaluation.md) and [feature signal audit](reports/feature_signal_audit.md).
 
