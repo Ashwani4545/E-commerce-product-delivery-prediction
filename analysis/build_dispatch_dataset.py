@@ -86,15 +86,15 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
     for entity, prefix in (("warehouse_id", "warehouse"), ("carrier_id", "carrier")):
         history: dict[str, list[tuple[pd.Timestamp, int]]] = {}
         counts, rates = [], []
-        for row in observed.itertuples(index=False):
-            key = str(getattr(row, entity))
+        for _, row in observed.iterrows():
+            key = str(row[entity])
             entries = history.get(key, [])
-            cutoff = row._placed_at
+            cutoff = row["_placed_at"]
             eligible = [label for timestamp, label in entries if timestamp < cutoff]
             counts.append(len(eligible))
             rates.append(float(sum(eligible) / len(eligible)) if eligible else float("nan"))
-            if pd.notna(row._dispatched_at):
-                history.setdefault(key, []).append((row._dispatched_at, int(row.dispatch_over_5_days)))
+            if pd.notna(row["_dispatched_at"]):
+                history.setdefault(key, []).append((row["_dispatched_at"], int(row["dispatch_over_5_days"])))
         observed[f"{prefix}_prior_dispatch_count"] = counts
         observed[f"{prefix}_prior_over_5_day_rate"] = rates
 
@@ -112,6 +112,7 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
             left_on="_placed_at", right_on="_snapshot_at",
             by="warehouse_id", direction="backward", allow_exact_matches=True,
         )
+        snapshot_match_count = int(observed["_snapshot_at"].notna().sum())
         # Remove the timestamp helper and ensure the snapshot is never from the future.
         observed = observed.drop(columns=["_snapshot_at"], errors="ignore")
     else:
@@ -141,7 +142,7 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
         "threshold_days": threshold_days,
         "target": "1 when elapsed order-to-dispatch whole days > threshold_days",
         "feature_availability": "order-time fields and latest warehouse snapshot at or before order placement; lagged outcomes strictly before order placement",
-        "rows_with_snapshot": int(observed["_snapshot_at"].notna().sum()) if "_snapshot_at" in observed else 0,
+        "rows_with_snapshot": snapshot_match_count if snapshots_path is not None else 0,
     }
     return result, report
 
