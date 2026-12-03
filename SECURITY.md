@@ -11,6 +11,7 @@ Please do not publish credentials, personal data, or exploitable vulnerability d
 ## Deployment security notes
 
 - Do not commit secrets, customer records, credentials, or sensitive model artifacts.
+- Load joblib/pickle model artifacts only from trusted, integrity-checked sources; loading an untrusted artifact can execute arbitrary code.
 - Keep `.env` files out of version control; use `.env.example` only for non-secret configuration.
 - Set `CORS_ALLOW_ORIGINS` to the exact trusted frontend origins in deployed environments.
 - Put the API behind HTTPS and an authenticated gateway before exposing it publicly.
