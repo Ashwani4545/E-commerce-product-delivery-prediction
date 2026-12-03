@@ -6,7 +6,7 @@ The API exposes `GET /metrics` with in-process request counts and aggregate late
 
 ## 2. Prediction events
 
-For predictions that must be joined to later dispatch outcomes, send a pseudonymous `order_id` in the API request. The API emits a structured log event containing only:
+For predictions that must be joined to later dispatch outcomes, call the API at order placement and send a pseudonymous `order_id` in the request. The logged timestamp is the API prediction time; if inference is delayed after order placement, do not use that log as the order-to-dispatch clock start without adding the original order timestamp. The API emits a structured log event containing only:
 - pseudonymous order key
 - prediction timestamp (UTC)
 - predicted probability
