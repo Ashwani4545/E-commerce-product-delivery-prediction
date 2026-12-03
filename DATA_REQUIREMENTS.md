@@ -4,7 +4,7 @@ This document defines the source data needed before this repository can become a
 
 ## 1. Confirmed business question and target
 
-The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`. This measures order-to-dispatch lead time, not customer delivery lateness. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA. The current repository target contract is fixed at five days; changing it requires a coordinated update to the target name, training pipeline and API. The current repository target contract is fixed at five days; changing it requires a coordinated update to the target name, training pipeline and API.
+The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`. This measures order-to-dispatch lead time, not customer delivery lateness. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA. The current repository target contract is fixed at five days; changing it requires a coordinated update to the target name, training pipeline and API.
 
 The workbook's `delivery_days` and `delivery_delayed` fields are legacy names for this same dispatch interval. The training pipeline checks them for consistency but does not use them as model inputs.
 
