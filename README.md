@@ -130,13 +130,19 @@ python -m pipelines.train_operational \
 
 This pipeline compares Logistic Regression, Random Forest, Extra Trees, Gradient Boosting and HistGradientBoosting against a prior-probability baseline. It reports ROC-AUC, average precision and Brier score and saves an artifact only if internal chronological validation and the strictly later external period both pass. The operational artifact is kept separate from the existing demo API artifact; API schema integration is deliberately not enabled until real data and model acceptance are available.
 
-The API exposes aggregate request counts and latency at `/metrics` without retaining request payloads. Once a validated model is genuinely serving predictions and actual dispatch outcomes are available, evaluate the delayed outcomes:
+The API exposes aggregate request counts and latency at `/metrics`. When a pseudonymous `order_id` is provided, it also emits a privacy-minimized structured prediction event to application logs (order key, UTC prediction timestamp, probability and class only; no raw feature payload). Export and join these logs with authoritative dispatch outcomes as described in [monitoring documentation](monitoring/README.md). Once a validated model is genuinely serving predictions and actual dispatch outcomes are available, evaluate the delayed outcomes:
 
 ```bash
 python -m analysis.monitor_dispatch_model --predictions monitoring/predictions.csv --threshold-days 5 --output reports/dispatch_monitoring.json
 ```
 
-Use the blank schema in [monitoring/predictions_template.csv](monitoring/predictions_template.csv). Unobserved dispatch outcomes remain censored and are excluded from classification metrics.
+Use the blank schema in [monitoring/predictions_template.csv](monitoring/predictions_template.csv). Unobserved dispatch outcomes remain censored and are excluded from classification metrics. For feature distribution drift, run:
+
+```bash
+python -m analysis.monitor_feature_drift --reference data/reference_operational_table.csv --current data/current_operational_table.csv --output reports/feature_drift.json
+```
+
+PSI >= 0.2 is only a review flag; this script does not trigger automatic retraining.
 
 ## Deployment
 
