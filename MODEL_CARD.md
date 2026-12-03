@@ -8,7 +8,7 @@ The training pipeline intentionally does not save a model artifact because the s
 
 ## Intended use
 
-The repository demonstrates a leakage-aware tabular ML workflow, evaluation reporting, a FastAPI inference contract, and a Streamlit integration. It is not currently suitable for operational delivery promises, customer notifications, carrier selection, or fulfilment decisions.
+The repository demonstrates a leakage-aware tabular ML workflow, evaluation reporting, a FastAPI inference contract, and a Streamlit integration. It is not currently suitable for operational dispatch decisions, customer notifications, carrier selection, or fulfilment decisions.
 
 ## Target definition
 
@@ -28,11 +28,11 @@ The project owner confirmed that `shipping_date` is the warehouse dispatch date.
 
 The current candidate feature set contains unit price, quantity, derived order value, order weekday/month, product category, customer segment, sales channel, and device type.
 
-Shipping date, elapsed delivery days, delivery status, target, identifiers, and address strings are excluded to reduce leakage and privacy risk.
+Shipping date, elapsed order-to-dispatch days, delivery status, target, identifiers, and address strings are excluded to reduce leakage and privacy risk.
 
 ## Evaluation
 
-A single chronological 80/20 holdout was used. Candidate ROC-AUC values ranged from 0.4940 to 0.5102. The majority baseline achieved 0.5000 ROC-AUC and 0.7210 accuracy while detecting none of the delayed test examples.
+A single chronological 80/20 holdout was used. Candidate ROC-AUC values ranged from 0.4940 to 0.5102. The majority baseline achieved 0.5000 ROC-AUC and 0.7210 accuracy while detecting none of the test orders taking more than five days to dispatch.
 
 These results do not support a useful predictor. A single holdout is not a substitute for repeated rolling-origin validation or independent external validation.
 
@@ -47,7 +47,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 ## Conditions before deployment
 
 1. Obtain documented, representative operational data with authoritative dispatch events.
-2. Add legitimate pre-decision features such as fulfilment centre, carrier/service level, inventory availability, promised window, backlog, and lagged route performance.
+2. Add legitimate pre-decision features such as fulfilment centre, carrier/service level, inventory availability, dispatch cutoff, backlog, and lagged route performance.
 3. Use rolling chronological validation and an untouched external test set.
 4. Evaluate calibration, operating thresholds, segment performance, drift, and business costs.
 5. Obtain data-owner, privacy, security, and business approval.
