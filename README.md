@@ -11,6 +11,8 @@ A leakage-aware machine-learning project that investigates whether order details
 
 - **Model status:** research/evaluation only; no validated model artifact is shipped.
 - **Evaluation:** [Model evaluation report](reports/model_evaluation.md)
+- **Feature investigation:** [Feature signal audit](reports/feature_signal_audit.md)
+- **Next data collection:** [Data requirements](DATA_REQUIREMENTS.md)
 - **Model scope and limitations:** [Model card](MODEL_CARD.md)
 - **Deployment and security notes:** [Security policy](SECURITY.md)
 - **Contribution guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
