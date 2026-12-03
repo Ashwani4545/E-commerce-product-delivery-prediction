@@ -24,10 +24,10 @@ def configured_cors_origins() -> list[str]:
 app = FastAPI(
     title="E-Commerce Dispatch Lead-Time Risk API",
     description=(
-        "Prediction service scaffold. Predictions are enabled only when a "
-        "validated model artifact is available."
+        "Predicts whether order-to-dispatch lead time will exceed five whole days. "
+        "This is not a customer delivery ETA; inference requires a validated model artifact."
     ),
-    version="1.2.0",
+    version="1.3.0",
 )
 app.add_middleware(
     CORSMiddleware,
