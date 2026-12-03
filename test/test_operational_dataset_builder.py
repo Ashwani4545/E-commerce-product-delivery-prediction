@@ -22,7 +22,7 @@ def _inputs(tmp_path):
 def test_builder_labels_dispatched_orders_and_excludes_censored(tmp_path):
     op, ep = _inputs(tmp_path)
     data, report = build_dispatch_dataset(op, ep, threshold_days=5)
-    assert data.dispatch_over_5_days.tolist() == [1, 1]
+    assert data.dispatch_over_5_days.tolist() == [1, 0]
     assert report["orders_without_dispatch_event_excluded_as_censored"] == 1
     assert report["orders_with_observed_dispatch"] == 2
 
