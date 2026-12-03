@@ -39,6 +39,7 @@ def test_prediction_input_validation_rejects_invalid_values():
 
 
 def test_prediction_response_contract_with_stub_model(caplog):
+    caplog.set_level("INFO")
     class StubModel:
         def predict(self, frame):
             assert frame.loc[0, "order_value"] == 59.98
