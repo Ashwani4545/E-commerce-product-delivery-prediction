@@ -4,7 +4,7 @@ from pathlib import Path
 
 import joblib
 
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "delivery_delay_model.joblib"
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "dispatch_over_5_days_model.joblib"
 
 
 def get_model_path() -> Path:
