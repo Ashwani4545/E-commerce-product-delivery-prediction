@@ -1,22 +1,16 @@
-# Data Requirements for a Credible Delivery-Risk Model
+# Data Requirements for Order-to-Dispatch Lead-Time Prediction
 
-This document defines the data needed before this repository should become a business prediction service. Blank CSV schemas are provided in `data/templates/`; they are templates, not sample or synthetic observations.
+This document defines the data needed before this repository can become a useful dispatch-risk prediction service. Blank CSV schemas in `data/templates/` are templates, not sample observations. Blank CSV schemas are provided in `data/templates/`; they are templates, not sample or synthetic observations.
 
 ## 1. Agree on the business question
 
-The current workbook defines a provisional interval breach as more than five whole days between `order_date` and `shipping_date`. The source does not establish whether `shipping_date` means dispatch or customer receipt. The workbook also contains `Pending`, `Shipped`, and `Returned` statuses, so its rows cannot safely be treated as completed customer deliveries without source-owner confirmation.
+The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`. This measures order-to-dispatch lead time, not customer delivery lateness. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA. The legacy fields `delivery_days` and `delivery_delayed` refer to this dispatch interval.
 
-For customer delivery promises, prefer:
+For a separate future customer-delivery prediction project, use actual proof-of-delivery data. That is outside this repository's current target.
 
-- `order_placed_at`: when the order was accepted
-- `promised_delivery_at`: customer-facing promised arrival timestamp captured at order placement
-- `delivered_at`: actual proof-of-delivery timestamp
 
-Define `is_late = delivered_at > promised_delivery_at`, with explicit policies for cancellations, returns, partial shipments, and orders not yet delivered.
 
-If the intended use is dispatch-delay prediction, define a separate target based on `dispatched_at` and a documented dispatch SLA. Do not call dispatch delay customer delivery delay.
-
-The training command now defaults to `--shipping-date-meaning unconfirmed` and will not save a model artifact until the meaning is explicitly confirmed. This flag records a source-owner decision; it does not independently verify the data.\n\n## 2. Record the prediction timestamp
+The training command now defaults to `--shipping-date-meaning unconfirmed` and will not save a model artifact until the meaning is explicitly confirmed. This flag records a source-owner decision; it does not independently verify the data.\n\nThe current five-day threshold is an analysis cutoff, not a verified business SLA.\n\n## 2. Record the prediction timestamp
 
 Every training row must represent what was known at a specific decision point:
 
@@ -72,8 +66,8 @@ Collect only fields with a clear operational meaning. Avoid names, phone numbers
 - `backlog_count`
 - `capacity_indicator`
 - `carrier_route_id`
-- `recent_completed_shipments`
-- `recent_on_time_rate`, computed only from shipments completed before `snapshot_at`
+- `recent_dispatched_orders`
+- `recent_over_5_day_dispatch_rate`, computed only from shipments completed before `snapshot_at`
 
 ## 5. Validate incoming files\n\nUse the templates in `data/templates/` as column contracts. Once real source-system exports are available, run:\n\n```bash\npython -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv\n```\n\nThe validator checks required columns, unique order keys, explicit timezone offsets, event-to-order references, event chronology, and snapshot numeric ranges. It reports how many orders have a delivery event; it does not manufacture labels or decide how cancellations, returns, or partial shipments should be scored.\n\n## 6. Data quality and evaluation requirements
 
