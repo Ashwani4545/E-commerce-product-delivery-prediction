@@ -1,10 +1,19 @@
 # E-Commerce Delivery Delay Prediction
 
 ![CI](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 
 A leakage-aware machine-learning project that investigates whether order details available at checkout can predict a delivery delay.
 
-> **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (chronological holdout ROC-AUC is approximately 0.49–0.51). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
+> **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (chronological holdout ROC-AUC is approximately 0.49–0.51). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available as an integration demo, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
+
+## Project status and documentation
+
+- **Model status:** research/evaluation only; no validated model artifact is shipped.
+- **Evaluation:** [Model evaluation report](reports/model_evaluation.md)
+- **Model scope and limitations:** [Model card](MODEL_CARD.md)
+- **Deployment and security notes:** [Security policy](SECURITY.md)
+- **Contribution guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Problem and target
 
@@ -77,7 +86,9 @@ Start the API:
 uvicorn api.main:app --reload --port 8000
 ```
 
-API docs: http://localhost:8000/docs
+- Interactive API documentation: http://localhost:8000/docs
+- Liveness: http://localhost:8000/health
+- Readiness: http://localhost:8000/ready
 
 Start Streamlit in a second terminal:
 
@@ -85,7 +96,9 @@ Start Streamlit in a second terminal:
 streamlit run app/streamlit_app.py
 ```
 
-Open http://localhost:8501. `/health` reports process status; `/ready` and `/predict` return HTTP 503 until a validated model artifact exists. This is intentional: the application must not pretend that a weak model is production-ready.
+Open http://localhost:8501. The interface demonstrates API integration; it does not simulate predictions when a model is absent. `/health` reports process status, while `/ready` and `/predict` return HTTP 503 until a validated model artifact exists. This is intentional.
+
+For local configuration, copy `.env.example` to `.env` and set only non-secret values. Configure `CORS_ALLOW_ORIGINS` to exact trusted browser origins when deploying.
 
 ## Tests and continuous integration
 
@@ -93,17 +106,17 @@ Open http://localhost:8501. `/health` reports process status; `/ready` and `/pre
 pytest -q
 ```
 
-GitHub Actions runs the test suite on pushes and pull requests to `main`.
+GitHub Actions runs the test suite on pushes and pull requests to `main`. Tests cover dataset validation, leakage exclusions, API health/readiness, request validation, and the prediction response contract using a stub model.
 
 ## Docker
 
-The containers can be built without a trained model; the API remains healthy but returns HTTP 503 for prediction until a validated model artifact exists. Train/evaluate first. If a model is produced, then run:
+The containers can be built without a trained model; the API remains live but is not ready to serve predictions. Train/evaluate first. If a model is produced, then run:
 
 ```bash
 docker compose up --build
 ```
 
-With the current dataset, no model is expected, so the API readiness check will remain unhealthy until a stronger dataset supports a model.
+With the current dataset, no model is expected, so the API readiness check will remain unavailable until a stronger dataset supports a model.
 
 ## What would make this project genuinely predictive?
 
@@ -114,6 +127,7 @@ Collect operational data that is known before dispatch and has a plausible relat
 - The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented. The meaning of `shipping_date` also needs confirmation.
 - No independent external validation dataset is available.
 - The current model candidates perform at chance level, so no trained artifact is shipped.
+- A single chronological holdout is preliminary evidence, not proof of generalization.
 - This project is an evaluation and application scaffold, not a validated logistics decision system.
 
 ## Author
