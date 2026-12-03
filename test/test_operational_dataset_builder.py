@@ -43,3 +43,18 @@ def test_builder_rejects_timezone_naive_events(tmp_path):
     events.to_csv(ep,index=False)
     with pytest.raises(ValueError, match="explicit timezones"):
         build_dispatch_dataset(op, ep)
+
+
+def test_builder_never_joins_a_future_warehouse_snapshot(tmp_path):
+    op, ep = _inputs(tmp_path)
+    snapshots = pd.DataFrame([
+        {"snapshot_at":"2025-01-09T09:00:00+00:00","warehouse_id":"w1","backlog_count":12,"capacity_indicator":0.8,"carrier_route_id":"r1","recent_dispatched_orders":30,"recent_over_5_day_dispatch_rate":0.2},
+        {"snapshot_at":"2025-01-11T10:00:00+00:00","warehouse_id":"w1","backlog_count":99,"capacity_indicator":0.1,"carrier_route_id":"r9","recent_dispatched_orders":90,"recent_over_5_day_dispatch_rate":0.9},
+    ])
+    sp = tmp_path / "snapshots.csv"
+    snapshots.to_csv(sp,index=False)
+    data, report = build_dispatch_dataset(op, ep, sp, threshold_days=5)
+    # Order b was placed on Jan 10: use Jan 9, never Jan 11.
+    assert data.iloc[1].backlog_count == 12
+    assert data.iloc[1].carrier_route_id == "r1"
+    assert report["rows_with_snapshot"] == 1
