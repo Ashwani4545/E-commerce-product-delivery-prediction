@@ -1,28 +1,19 @@
+"""Model loading utilities. Importing this module has no filesystem side effects."""
 import os
+from pathlib import Path
 import joblib
-from dotenv import load_dotenv
 
-# Load environment variables from .env
-load_dotenv()
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "delivery_delay_model.joblib"
 
-# Read model path from environment
-MODEL_PATH = os.getenv("MODEL_PATH")
-
-if not MODEL_PATH:
-    raise ValueError(
-        "MODEL_PATH not found in environment variables. "
-        "Please set MODEL_PATH in .env file."
-    )
+def get_model_path() -> Path:
+    configured = os.getenv("MODEL_PATH")
+    return Path(configured).expanduser() if configured else DEFAULT_MODEL_PATH
 
 def load_model():
-    if not os.path.exists(MODEL_PATH):
+    model_path = get_model_path()
+    if not model_path.is_file():
         raise FileNotFoundError(
-            f"Model file not found at path: {MODEL_PATH}"
+            f"Trained model not found at '{model_path}'. "
+            "Train it first with: python -m pipelines.train --data data/ecommerce_orders_clean.csv"
         )
-
-    print(f"✅ Loading model from: {MODEL_PATH}")
-    return joblib.load(MODEL_PATH)
-
-
-# Load model once at startup
-model = load_model()
+    return joblib.load(model_path)
