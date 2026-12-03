@@ -125,6 +125,17 @@ def main():
     )
     args = parser.parse_args()
 
+    if args.shipping_date_meaning == "delivery":
+        source = read_dataset(Path(args.data))
+        if "delivery_status" in source.columns:
+            statuses = source["delivery_status"].astype("string").str.strip().str.lower()
+            if (statuses != "delivered").any():
+                raise ValueError(
+                    "The delivery target requires completed-delivery records only. "
+                    "This dataset contains non-Delivered statuses; resolve completion, "
+                    "return, cancellation, and partial-shipment policy first."
+                )
+
     X, y = prepare_training_data(Path(args.data), args.sla_days)
     split_at = int(len(X) * 0.8)
     X_train, X_test = X.iloc[:split_at], X.iloc[split_at:]
