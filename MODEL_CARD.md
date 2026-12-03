@@ -32,7 +32,7 @@ Shipping date, elapsed order-to-dispatch days, delivery status, target, identifi
 
 ## Evaluation
 
-A single chronological 80/20 holdout was used. Candidate ROC-AUC values ranged from 0.4940 to 0.5102. The majority baseline achieved 0.5000 ROC-AUC and 0.7210 accuracy while detecting none of the test orders taking more than five days to dispatch.
+A single chronological 80/20 holdout was used. Five candidate classifiers were compared. ROC-AUC ranged from 0.4839 to 0.5102, and average precision ranged from 0.2729 to 0.3039 against a 0.279 test positive rate. None passed the internal model acceptance gate. The majority baseline achieved 0.5000 ROC-AUC and 0.7210 accuracy while detecting none of the test orders taking more than five days to dispatch.
 
 These results do not support a useful predictor. A single holdout is not a substitute for repeated rolling-origin validation or independent external validation.
 
