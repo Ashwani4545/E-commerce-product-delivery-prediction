@@ -23,10 +23,9 @@
     "shipping_address",
     "billing_address"
   ],
-  "sla_definition": "delayed when elapsed whole days > 5",
   "class_counts": {
-    "0": 7139,
-    "1": 2861
+    "within_threshold": 7139,
+    "over_threshold": 2861
   },
   "split": {
     "method": "chronological",
@@ -113,5 +112,9 @@
     }
   },
   "selected_model": null,
-  "deployment_decision": "no_model_signal_detected"
+  "deployment_decision": "no_predictive_signal_detected",
+  "target_name": "dispatch_over_5_days",
+  "target_definition": "1 when whole calendar-day difference (shipping_date - order_date) > 5; shipping_date is the warehouse dispatch date",
+  "business_interpretation": "order-to-dispatch lead time only; not customer delivery lateness",
+  "threshold_days": 5
 }
