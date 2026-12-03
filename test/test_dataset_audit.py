@@ -58,7 +58,7 @@ def test_sla_boundary_and_chronological_order_are_preserved(tmp_path):
     path = tmp_path / "reverse_orders.csv"
     frame.to_csv(path, index=False)
 
-    X, y = prepare_training_data(path, sla_days=5)
+    X, y = prepare_training_data(path, threshold_days=5)
 
     assert X.index.tolist() == sorted(X.index.tolist(), reverse=True)
     assert y.loc[0] == 1
@@ -73,7 +73,7 @@ def test_prior_entity_history_excludes_same_day_labels():
         "order_date": pd.to_datetime([
             "2025-01-01 09:00", "2025-01-01 18:00", "2025-01-02 09:00"
         ]),
-        "target": [1, 0, 1],
+        "dispatch_over_5_days": [1, 0, 1],
     })
     result = add_prior_history(frame, "customer_id", "customer")
 
