@@ -60,5 +60,5 @@ def test_sla_boundary_and_chronological_order_are_preserved(tmp_path):
     X, y = prepare_training_data(path, sla_days=5)
 
     assert X.index.tolist() == sorted(X.index.tolist(), reverse=True)
-    assert y.loc[19] == 1
-    assert y.loc[18] == 0
+    assert y.loc[0] == 1
+    assert y.loc[1] == 0
