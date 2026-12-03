@@ -1,5 +1,7 @@
+import json
 import logging
 import os
+from datetime import datetime, timezone
 from time import perf_counter
 
 import pandas as pd
@@ -106,7 +108,7 @@ def predict_dispatch_lead_time(data: PredictionInput):
             detail="No validated model is available. See README.md for the evaluation workflow.",
         )
 
-    features = data.dict()
+    features = data.dict(exclude={"order_id"})
     features["order_value"] = features["price"] * features["quantity"]
     input_df = pd.DataFrame([features])
     try:
@@ -118,6 +120,18 @@ def predict_dispatch_lead_time(data: PredictionInput):
             status_code=500,
             detail="Prediction failed because the model and request features are incompatible.",
         ) from exc
+
+    if data.order_id:
+        prediction_event = {
+            "event": "dispatch_prediction",
+            "order_id": data.order_id,
+            "prediction_at": datetime.now(timezone.utc).isoformat(),
+            "probability": round(probability, 6),
+            "predicted_class": prediction,
+        }
+        # Deliberately log only the pseudonymous join key and prediction metadata.
+        # Raw request features and personal data are never written to logs.
+        logger.info("prediction_event=%s", json.dumps(prediction_event, separators=(",", ":")))
 
     return {
         "dispatch_over_5_days": prediction,
