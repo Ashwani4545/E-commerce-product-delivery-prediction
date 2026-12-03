@@ -18,7 +18,7 @@ NUM = ["price", "quantity", "order_value", "order_dayofweek", "order_month"]
 CAT = ["category", "customer_segment", "channel", "device_type"]
 
 
-def load_data(path, sla_days=5):
+def load_data(path, threshold_days=5):
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
@@ -35,7 +35,7 @@ def load_data(path, sla_days=5):
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df = df.dropna(subset=list(required)).copy()
     df = df[df.shipping_date >= df.order_date].copy()
-    df["dispatch_over_5_days"] = ((df.shipping_date - df.order_date).dt.days > sla_days).astype(int)
+    df["dispatch_over_5_days"] = ((df.shipping_date - df.order_date).dt.days > threshold_days).astype(int)
     if "delivery_days" in df:
         supplied_days = pd.to_numeric(df.delivery_days, errors="coerce")
         elapsed = (df.shipping_date - df.order_date).dt.days
@@ -184,10 +184,10 @@ def run_audit(df):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", default="data/ecommerce_orders_processed.xlsx")
-    parser.add_argument("--sla-days", type=int, default=5)
+    parser.add_argument("--threshold-days", type=int, default=5)
     parser.add_argument("--output", default="reports/feature_signal_audit.json")
     args = parser.parse_args()
-    result = run_audit(load_data(args.data, args.sla_days))
+    result = run_audit(load_data(args.data, args.threshold_days))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
