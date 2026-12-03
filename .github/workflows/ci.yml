@@ -23,3 +23,5 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+      - name: Verify reproducible feature audit
+        run: python -m analysis.feature_signal_audit --data data/ecommerce_orders_processed.xlsx --output /tmp/feature_signal_audit.json
