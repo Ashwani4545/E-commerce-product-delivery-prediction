@@ -1,9 +1,15 @@
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
 class PredictionInput(BaseModel):
-    """Features that are available when an order is placed."""
+    """Features available at order placement; order_id must be pseudonymous."""
 
+    order_id: Optional[str] = Field(
+        default=None, min_length=1, max_length=128,
+        description="Optional pseudonymous order key for linking a later dispatch outcome; never send customer personal data.",
+    )
     price: float = Field(ge=0, allow_inf_nan=False, description="Unit price")
     quantity: int = Field(ge=1)
     category: str = Field(min_length=1, max_length=80)
