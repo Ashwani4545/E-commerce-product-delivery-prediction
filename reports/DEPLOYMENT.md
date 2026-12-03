@@ -1,72 +1,32 @@
-# Deployment Guide
+# Deployment guide
 
 ## Current deployment status
 
-The application containers can be started, but **there is currently no validated model artifact**. The supplied workbook did not produce predictive signal above chance from the available order-time fields. Therefore, the API deliberately returns HTTP 503 from `/predict` until a validated model is available.
+This repository includes a Render Blueprint in `render.yaml` for a demo deployment. No live hosting environment has been connected or deployed from this repository.
 
-Do not describe this repository as a production-ready dispatch lead-time prediction service yet.
+**Important:** there is currently no validated model artifact. A deployed API process can serve `/health`, but `/ready` and `/predict` must remain unavailable (HTTP 503). Do not describe this as a live prediction service.
 
-## Local setup
+## Deploy the honest demo scaffold
 
-Python 3.11 is recommended.
+1. Push the repository to GitHub.
+2. In Render, create a new Blueprint and select this repository.
+3. Review the two Docker web services before applying the Blueprint.
+4. Wait for both services to build.
+5. Open the UI URL and confirm that it displays the model-unavailable notice.
+6. Check the API `/health` endpoint (expected HTTP 200) and `/ready` endpoint (expected HTTP 503 until a validated artifact exists).
+7. Keep the UI/API origins in `CORS_ALLOW_ORIGINS` aligned if the generated service URLs differ from the defaults in `render.yaml`.
 
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
+The free tier may sleep when idle and may have cold starts. Confirm current platform pricing and limits before relying on it.
 
-## Evaluate the supplied dataset
+## Deploy an actual predictor later
 
-The workbook at `data/ecommerce_orders_processed.xlsx` is read by the training script:
-
-```bash
-python -m pipelines.train
-```
-
-This runs a chronological 80/20 holdout and compares the models with a majority-class baseline. A model artifact is saved only when the selected candidate meets the configured ROC-AUC and baseline-lift thresholds. With the current workbook, no model is saved.
-
-## Run the API and UI
+Do not add a model file merely to make the readiness check green. First obtain genuine operational data, confirm the SLA definition, build leakage-safe features, pass chronological internal evaluation, and pass the independent future validation gate:
 
 ```bash
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+python -m pipelines.train \
+  --data data/ecommerce_orders_processed.xlsx \
+  --external-validation-data data/independent_future_orders.xlsx \
+  --threshold-days 5
 ```
 
-In a second terminal:
-
-```bash
-streamlit run app/streamlit_app.py
-```
-
-- API docs: http://localhost:8000/docs
-- Health: http://localhost:8000/health
-- Readiness: http://localhost:8000/ready
-- Streamlit: http://localhost:8501
-
-The health endpoint indicates whether the API process is running. Readiness requires a model artifact.
-
-## Docker Compose
-
-```bash
-docker compose up --build
-```
-
-The API and Streamlit containers can start without a model. Prediction remains unavailable until a validated model is generated and included at `models/dispatch_over_5_days_model.joblib`.
-
-## Tests
-
-```bash
-pytest -q
-```
-
-GitHub Actions runs the same test suite on pushes and pull requests to `main`.
-
-## Before production
-
-1. The project owner has confirmed that `shipping_date` represents warehouse dispatch. The five-day cutoff is a dataset analysis threshold, not a confirmed contractual SLA.
-2. Collect order-time operational predictors such as fulfilment centre, carrier/service level, inventory availability, dispatch cutoff, warehouse backlog and destination region.
-3. Build lagged historical carrier/route features using only information available before each order.
-4. Validate on a later time period and an independent dataset.
-5. Review precision, recall, calibration and operational cost at the chosen threshold.
-6. Only then create and deploy a model artifact.
+Only after a model is legitimately saved should the service be redeployed and `/ready` be expected to return HTTP 200. Protect the model artifact and any deployment credentials; never commit secrets.
