@@ -98,7 +98,7 @@ python -m analysis.validate_operational_data --orders data/orders.csv --events d
 python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv --threshold-days 5 --output data/operational_dispatch_model_table.csv --report reports/operational_dataset_build.json
 ```
 
-The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See [data acquisition plan](DATA_ACQUISITION_PLAN.md) and [target definition](TARGET_DEFINITION.md).
+The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See [data acquisition plan](DATA_ACQUISITION_PLAN.md), [public dataset catalogue](DATASET_CATALOG.md) and [target definition](TARGET_DEFINITION.md).
 
 ## Project readiness
 
