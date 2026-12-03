@@ -1,95 +1,95 @@
 # Data Requirements for Order-to-Dispatch Lead-Time Prediction
 
-This document defines the data needed before this repository can become a useful dispatch-risk prediction service. Blank CSV schemas in `data/templates/` are templates, not sample observations. Blank CSV schemas are provided in `data/templates/`; they are templates, not sample or synthetic observations.
+This document defines the source data needed before this repository can become a useful dispatch-risk prediction service. Blank CSV schemas in `data/templates/` are templates, not sample observations.
 
-## 1. Agree on the business question
+## 1. Confirmed business question and target
 
-The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`. This measures order-to-dispatch lead time, not customer delivery lateness. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA. The legacy fields `delivery_days` and `delivery_delayed` refer to this dispatch interval.
+The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`. This measures order-to-dispatch lead time, not customer delivery lateness. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA.
 
-For a separate future customer-delivery prediction project, use actual proof-of-delivery data. That is outside this repository's current target.
+The workbook's `delivery_days` and `delivery_delayed` fields are legacy names for this same dispatch interval. The training pipeline checks them for consistency but does not use them as model inputs.
 
+## 2. Prediction timestamp
 
+For the current order-time use case, `prediction_timestamp = order_placed_at`. Every feature must have been available at or before order placement. Store source timestamps and snapshot timestamps so historical features can be reconstructed without future information.
 
-The training command now defaults to `--shipping-date-meaning unconfirmed` and will not save a model artifact until the meaning is explicitly confirmed. This flag records a source-owner decision; it does not independently verify the data.\n\nThe current five-day threshold is an analysis cutoff, not a verified business SLA.\n\n## 2. Record the prediction timestamp
+A future in-transit model would be a separate use case with a separate prediction timestamp and target; do not mix it with this order-time model.
 
-Every training row must represent what was known at a specific decision point:
-
-- Order-time model: `prediction_timestamp = order_placed_at`
-- In-transit model: `prediction_timestamp` is the scheduled update time, such as a tracking event
-
-Every feature must have been available at or before `prediction_timestamp`. Store event timestamps and feature snapshot timestamps so historical training data can be reconstructed without future information.
-
-## 3. High-value operational fields
+## 3. Useful operational fields
 
 | Field | Why it may help | Availability rule |
 |---|---|---|
-| Fulfilment centre / warehouse | Processing capacity and location effects | Assigned by prediction time |
-| Carrier and service level | Different networks and commitments | Selected by prediction time |
-| Promised delivery window | Direct business commitment | Captured at order placement |
-| Inventory availability / backorder flag | Stock shortages can delay fulfilment | Snapshot at prediction time |
+| Warehouse / fulfilment centre | Processing capacity and location effects | Assigned by order placement |
+| Carrier and service level | Network and handling differences | Selected by prediction time |
+| Inventory availability / backorder | Stock shortages can delay fulfilment | Snapshot at prediction time |
 | Warehouse backlog / queue size | Operational congestion | Snapshot at prediction time |
 | Dispatch cutoff status | Orders after cutoff may wait for next cycle | Known at order placement |
-| Destination region / postal prefix | Route distance and service coverage | Use region-level data; minimize precision |
+| Destination region | Regional processing and carrier coverage | Region-level only; avoid full addresses |
 | Package weight / dimensions | Handling and service eligibility | Known before dispatch |
-| Weather / disruption indicators | Can affect routes and carriers | Use forecast available at prediction time, not later observed weather |
-| Carrier/route historical performance | Recent service reliability | Aggregate only from events completed before prediction time |
-| Warehouse/route historical performance | Repeated operational patterns | Strictly past-only aggregates |
+| Historical warehouse dispatch performance | Repeated operational patterns | Aggregate only from earlier dispatches |
+| Historical carrier/route dispatch performance | Recent network reliability | Use events completed before prediction time |
 
-Collect only fields with a clear operational meaning. Avoid names, phone numbers, emails, full street addresses, and raw personal identifiers as model features.
+Collect only fields with clear operational meaning. Avoid names, phone numbers, emails, full street addresses and raw personal identifiers as model features.
 
-## 4. Recommended event-level schema
+## 4. Recommended source schema
 
 ### Orders
-
 - `order_id` (pseudonymous stable key)
 - `order_placed_at`
-- `promised_delivery_at`
 - `destination_region`
 - `warehouse_id`
 - `carrier_id`
 - `service_level`
-- `package_weight`, `package_dimensions`
 - `inventory_status_at_order`
+- package weight and dimensions
 
-### Fulfilment and tracking events
-
+### Fulfilment events
 - `order_id`
-- `event_type` (picked, packed, dispatched, in_transit, out_for_delivery, delivered, exception, returned)
+- `event_type` (picked, packed, dispatched, exception, cancelled, returned)
 - `event_at`
 - `route_region`
 - `carrier_event_code`
 
-### Operational snapshots
+The authoritative `dispatched` event timestamp is the outcome timestamp used to construct the dispatch label. Do not use it or any later event as a predictor for an order-time model.
 
+### Operational snapshots
 - `snapshot_at`
 - `warehouse_id`
 - `backlog_count`
 - `capacity_indicator`
 - `carrier_route_id`
 - `recent_dispatched_orders`
-- `recent_over_5_day_dispatch_rate`, computed only from shipments completed before `snapshot_at`
+- `recent_over_5_day_dispatch_rate`, computed only from dispatch outcomes known before `snapshot_at`
 
-## 5. Validate incoming files\n\nUse the templates in `data/templates/` as column contracts. Once real source-system exports are available, run:\n\n```bash\npython -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv\n```\n\nThe validator checks required columns, unique order keys, explicit timezone offsets, event-to-order references, event chronology, and snapshot numeric ranges. It reports how many orders have a delivery event; it does not manufacture labels or decide how cancellations, returns, or partial shipments should be scored.\n\n## 6. Data quality and evaluation requirements
+## 5. Validate incoming files
 
-- Include delivered, late, cancelled, returned, and still-open orders with explicit status definitions.
-- Do not label an open order on-time merely because its delivery date has not arrived; handle right-censoring separately.
+Use the templates in `data/templates/` and run:
+
+```bash
+python -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv
+```
+
+The validator checks schema, unique order IDs, explicit timezone offsets, event-to-order references, event chronology and snapshot numeric ranges. It reports orders with an authoritative dispatch event; it does not fabricate missing outcomes.
+
+## 6. Data quality and evaluation requirements
+
+- Only orders with a valid dispatched event have a fully observed order-to-dispatch duration.
+- Do not label an order still awaiting dispatch as within five days simply because the threshold has not yet elapsed; handle right-censoring and open orders separately.
+- Define policies for cancelled, returned, split and partially dispatched orders.
 - Retain timestamps and timezone rules, not only whole-day differences.
-- Preserve the original promised date even if revised; record revisions as events.
-- Track missingness and data lineage.
 - Split by time, not random row shuffle. Use rolling-origin validation and a final untouched future period.
-- Compare against operational baselines such as current carrier/route on-time rate.
-- Evaluate ROC-AUC, PR-AUC, calibration, precision/recall at a business-approved threshold, false-alert volume, and the cost of missed late orders.
-- Report performance by carrier, warehouse, service level, region, and time period where sample sizes permit.
+- Compare against an operational baseline, such as current warehouse dispatch performance.
+- Evaluate ROC-AUC, PR-AUC, calibration, precision/recall at an operational threshold, false-alert volume and the cost of missed long-dispatch orders.
+- Report performance by carrier, warehouse, service level, region and time period where sample sizes permit.
 
 ## 7. Production acceptance gate
 
-A model is not production-ready merely because a metric is above 0.5. Agree on a business baseline and minimum improvement before training. Require:
+A model is not production-ready merely because a metric is above 0.5. Require:
 
 1. Confirmed target definition and prediction timestamp.
 2. Documented, representative source data and data-quality checks.
 3. Leakage-safe rolling validation and an untouched future test period.
-4. Meaningful improvement over a business baseline with uncertainty estimates.
+4. Meaningful improvement over an operational baseline with uncertainty estimates.
 5. Calibration and threshold selection based on operational costs.
-6. Privacy/security review, monitoring, alerting, rollback, and model ownership.
+6. Privacy/security review, monitoring, alerting, rollback and model ownership.
 
 Until these conditions are met, keep the API prediction endpoint disabled.
