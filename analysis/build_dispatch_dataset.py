@@ -1,0 +1,171 @@
+"""Build a leakage-safe order-to-dispatch modelling table from operational events.
+
+Only orders with a recorded dispatch event receive a target. Features are
+constructed from order-time fields and snapshots/history strictly available
+before the order timestamp. Open/cancelled orders are counted and excluded.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from bisect import bisect_left
+from pathlib import Path
+
+import pandas as pd
+
+ORDER_REQUIRED = [
+    "order_id", "order_placed_at", "destination_region", "warehouse_id",
+    "carrier_id", "service_level", "inventory_status_at_order",
+]
+EVENT_REQUIRED = ["order_id", "event_type", "event_at"]
+SNAPSHOT_REQUIRED = [
+    "snapshot_at", "warehouse_id", "backlog_count", "capacity_indicator",
+    "carrier_route_id", "recent_dispatched_orders",
+    "recent_over_5_day_dispatch_rate",
+]
+
+
+def _timestamps(frame: pd.DataFrame, column: str, label: str) -> pd.Series:
+    raw = frame[column].astype("string").str.strip()
+    has_zone = raw.str.contains(r"(?:Z|[+-]\d{2}:\d{2})$", regex=True, na=False)
+    if raw.isna().any() or not has_zone.all():
+        raise ValueError(f"{label}.{column} must contain ISO-8601 timestamps with explicit timezones.")
+    parsed = pd.to_datetime(raw, utc=True, errors="coerce")
+    if parsed.isna().any():
+        raise ValueError(f"{label}.{column} contains invalid timestamps.")
+    return parsed
+
+
+def build_dispatch_dataset(orders_path: Path, events_path: Path,
+                           snapshots_path: Path | None = None,
+                           threshold_days: int = 5) -> tuple[pd.DataFrame, dict]:
+    if threshold_days < 0:
+        raise ValueError("threshold_days must be zero or greater.")
+    orders = pd.read_csv(orders_path, dtype={"order_id": "string"})
+    events = pd.read_csv(events_path, dtype={"order_id": "string"})
+    missing_orders = sorted(set(ORDER_REQUIRED) - set(orders.columns))
+    missing_events = sorted(set(EVENT_REQUIRED) - set(events.columns))
+    if missing_orders or missing_events:
+        raise ValueError(f"Missing required columns: orders={missing_orders}, events={missing_events}")
+    if orders.empty or events.empty:
+        raise ValueError("Orders and events files must both contain records.")
+    if orders.order_id.isna().any() or orders.order_id.str.strip().eq("").any():
+        raise ValueError("orders.order_id must be non-empty.")
+    if orders.order_id.duplicated().any():
+        raise ValueError("orders.order_id must be unique.")
+    if not set(events.order_id).issubset(set(orders.order_id)):
+        raise ValueError("Events contain order IDs not present in orders.")
+
+    orders = orders.copy()
+    events = events.copy()
+    orders["_placed_at"] = _timestamps(orders, "order_placed_at", "orders")
+    events["_event_at"] = _timestamps(events, "event_at", "events")
+    placed = orders.set_index("order_id")["_placed_at"]
+    if (events._event_at < events.order_id.map(placed)).any():
+        raise ValueError("An event occurs before its order was placed.")
+
+    dispatches = events.loc[events.event_type.eq("dispatched")].sort_values("_event_at")
+    first_dispatch = dispatches.drop_duplicates("order_id", keep="first").set_index("order_id")["_event_at"]
+    orders["_dispatched_at"] = orders.order_id.map(first_dispatch)
+    orders["_elapsed_days"] = (orders._dispatched_at - orders._placed_at).dt.total_seconds() / 86400
+    orders = orders.sort_values("_placed_at", kind="stable").reset_index(drop=True)
+
+    # The first authoritative dispatch event is the label timestamp. Rows with
+    # no dispatch event are right-censored/open and are not assigned class 0.
+    observed = orders.loc[orders._dispatched_at.notna()].copy()
+    if observed.empty:
+        raise ValueError("No orders have an observed dispatched event; no target can be built.")
+    observed["dispatch_over_5_days"] = (
+        observed._elapsed_days >= (threshold_days + 1)
+    ).astype("int8")
+    observed["order_dayofweek"] = observed._placed_at.dt.dayofweek
+    observed["order_month"] = observed._placed_at.dt.month
+
+    # Lagged history: only outcomes whose dispatch timestamp is strictly
+    # earlier than the current order placement are eligible.
+    for entity, prefix in (("warehouse_id", "warehouse"), ("carrier_id", "carrier")):
+        history: dict[str, list[tuple[pd.Timestamp, int]]] = {}
+        counts, rates = [], []
+        for row in observed.itertuples(index=False):
+            key = str(getattr(row, entity))
+            entries = history.get(key, [])
+            cutoff = row._placed_at
+            eligible = [label for timestamp, label in entries if timestamp < cutoff]
+            counts.append(len(eligible))
+            rates.append(float(sum(eligible) / len(eligible)) if eligible else float("nan"))
+            if pd.notna(row._dispatched_at):
+                history.setdefault(key, []).append((row._dispatched_at, int(row.dispatch_over_5_days)))
+        observed[f"{prefix}_prior_dispatch_count"] = counts
+        observed[f"{prefix}_prior_over_5_day_rate"] = rates
+
+    if snapshots_path is not None:
+        snapshots = pd.read_csv(snapshots_path)
+        missing = sorted(set(SNAPSHOT_REQUIRED) - set(snapshots.columns))
+        if missing:
+            raise ValueError(f"Snapshots file is missing columns: {missing}")
+        snapshots = snapshots.copy()
+        snapshots["_snapshot_at"] = _timestamps(snapshots, "snapshot_at", "snapshots")
+        snapshots = snapshots.sort_values("_snapshot_at")
+        observed = pd.merge_asof(
+            observed.sort_values("_placed_at"),
+            snapshots.sort_values("_snapshot_at"),
+            left_on="_placed_at", right_on="_snapshot_at",
+            by="warehouse_id", direction="backward", allow_exact_matches=True,
+        )
+        # Remove the timestamp helper and ensure the snapshot is never from the future.
+        observed = observed.drop(columns=["_snapshot_at"], errors="ignore")
+    else:
+        for col in SNAPSHOT_REQUIRED[2:]:
+            observed[col] = float("nan") if col not in {"carrier_route_id"} else "unknown"
+
+    feature_columns = [
+        "order_id", "order_placed_at", "destination_region", "warehouse_id",
+        "carrier_id", "service_level", "inventory_status_at_order",
+        "package_weight_kg", "package_length_cm", "package_width_cm",
+        "package_height_cm", "order_dayofweek", "order_month",
+        "backlog_count", "capacity_indicator", "carrier_route_id",
+        "recent_dispatched_orders", "recent_over_5_day_dispatch_rate",
+        "warehouse_prior_dispatch_count", "warehouse_prior_over_5_day_rate",
+        "carrier_prior_dispatch_count", "carrier_prior_over_5_day_rate",
+        "dispatch_over_5_days",
+    ]
+    for col in feature_columns:
+        if col not in observed.columns:
+            observed[col] = float("nan")
+    result = observed[feature_columns].copy()
+    result["dispatch_over_5_days"] = result["dispatch_over_5_days"].astype("int8")
+    report = {
+        "orders_received": int(len(orders)),
+        "orders_with_observed_dispatch": int(len(observed)),
+        "orders_without_dispatch_event_excluded_as_censored": int(len(orders) - len(observed)),
+        "threshold_days": threshold_days,
+        "target": "1 when elapsed order-to-dispatch whole days > threshold_days",
+        "feature_availability": "order-time fields and latest warehouse snapshot at or before order placement; lagged outcomes strictly before order placement",
+        "rows_with_snapshot": int(observed["_snapshot_at"].notna().sum()) if "_snapshot_at" in observed else 0,
+    }
+    return result, report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--orders", required=True, type=Path)
+    parser.add_argument("--events", required=True, type=Path)
+    parser.add_argument("--snapshots", type=Path)
+    parser.add_argument("--threshold-days", type=int, default=5)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    dataset, report = build_dispatch_dataset(
+        args.orders, args.events, args.snapshots, args.threshold_days
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    dataset.to_csv(args.output, index=False)
+    rendered = json.dumps(report, indent=2)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+
+
+if __name__ == "__main__":
+    main()
