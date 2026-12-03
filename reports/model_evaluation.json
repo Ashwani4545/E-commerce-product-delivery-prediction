@@ -1,0 +1,112 @@
+{
+  "dataset": "data/ecommerce_orders_processed.xlsx",
+  "rows_used": 10000,
+  "features": [
+    "price",
+    "quantity",
+    "order_value",
+    "order_dayofweek",
+    "order_month",
+    "category",
+    "customer_segment",
+    "channel",
+    "device_type"
+  ],
+  "excluded_columns": [
+    "shipping_date",
+    "delivery_days",
+    "delivery_status",
+    "delivery_delayed",
+    "order_id",
+    "customer_id",
+    "product_id",
+    "shipping_address",
+    "billing_address"
+  ],
+  "sla_definition": "delayed when elapsed whole days > 5",
+  "class_counts": {
+    "0": 7139,
+    "1": 2861
+  },
+  "split": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratified": true
+  },
+  "metrics": {
+    "majority_baseline": {
+      "accuracy": 0.714,
+      "balanced_accuracy": 0.5,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "roc_auc": 0.5,
+      "confusion_matrix": [
+        [
+          1428,
+          0
+        ],
+        [
+          572,
+          0
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "accuracy": 0.5195,
+      "balanced_accuracy": 0.5037,
+      "precision": 0.2893,
+      "recall": 0.4668,
+      "f1": 0.3572,
+      "roc_auc": 0.4989,
+      "confusion_matrix": [
+        [
+          772,
+          656
+        ],
+        [
+          305,
+          267
+        ]
+      ]
+    },
+    "random_forest": {
+      "accuracy": 0.655,
+      "balanced_accuracy": 0.5006,
+      "precision": 0.2878,
+      "recall": 0.1399,
+      "f1": 0.1882,
+      "roc_auc": 0.4809,
+      "confusion_matrix": [
+        [
+          1230,
+          198
+        ],
+        [
+          492,
+          80
+        ]
+      ]
+    },
+    "extra_trees": {
+      "accuracy": 0.5675,
+      "balanced_accuracy": 0.4985,
+      "precision": 0.2842,
+      "recall": 0.3374,
+      "f1": 0.3086,
+      "roc_auc": 0.4922,
+      "confusion_matrix": [
+        [
+          942,
+          486
+        ],
+        [
+          379,
+          193
+        ]
+      ]
+    }
+  },
+  "selected_model": null,
+  "deployment_decision": "no_model_signal_detected"
+}
