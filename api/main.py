@@ -1,10 +1,12 @@
 import logging
 import os
+from time import perf_counter
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.monitoring import request_metrics
 from api.model import load_model
 from api.schemas import PredictionInput, PredictionOutput
 
@@ -40,6 +42,18 @@ app.add_middleware(
 model = None
 
 
+@app.middleware("http")
+async def collect_request_metrics(request, call_next):
+    started = perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        request_metrics.observe(request.url.path, status_code, perf_counter() - started)
+
+
 @app.on_event("startup")
 def startup_event():
     global model
@@ -65,6 +79,12 @@ def root():
 def health_check():
     """Liveness check: confirms that the API process is responding."""
     return {"status": "ok", "model_loaded": model is not None}
+
+
+@app.get("/metrics")
+def metrics_endpoint():
+    """Expose aggregate in-process request counts and latency; no payload data."""
+    return {"requests": request_metrics.snapshot()}
 
 
 @app.get("/ready")
