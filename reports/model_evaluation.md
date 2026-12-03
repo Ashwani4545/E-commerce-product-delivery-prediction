@@ -20,12 +20,14 @@ Chronological holdout: first 80% of records by `order_date` for training, final 
 
 ## Results
 
-| Model | Accuracy | Balanced accuracy | Precision | Recall | F1 | ROC-AUC |
-|---|---:|---:|---:|---:|---:|---:|
-| Majority baseline | 0.7210 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.5000 |
-| Logistic Regression | 0.5000 | 0.4907 | 0.2712 | 0.4695 | 0.3438 | 0.5076 |
-| Random Forest | 0.6555 | 0.4991 | 0.2765 | 0.1452 | 0.1904 | 0.4940 |
-| Extra Trees | 0.5775 | 0.5082 | 0.2887 | 0.3513 | 0.3169 | 0.5102 |
+| Model | Accuracy | Balanced accuracy | Precision | Recall | F1 | ROC-AUC | Avg. precision | Brier score |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Prior/majority baseline | 0.7210 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.5000 | 0.2790 | 0.2790 |
+| Logistic Regression | 0.5000 | 0.4907 | 0.2712 | 0.4695 | 0.3438 | 0.5076 | 0.3039 | 0.2507 |
+| Random Forest | 0.5915 | 0.5008 | 0.2801 | 0.2957 | 0.2877 | 0.4959 | 0.2858 | 0.2401 |
+| Extra Trees | 0.5775 | 0.5082 | 0.2887 | 0.3513 | 0.3169 | 0.5102 | 0.2875 | 0.2422 |
+| Gradient Boosting | 0.7210 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.4919 | 0.2929 | 0.2022 |
+| HistGradientBoosting | 0.7170 | 0.4989 | 0.2143 | 0.0054 | 0.0105 | 0.4839 | 0.2729 | 0.2064 |
 
 ### Confusion matrices
 
@@ -38,7 +40,7 @@ Rows are actual [within five days, over five days]; columns are predicted [withi
 
 ## Decision
 
-No candidate demonstrates useful predictive discrimination for order-to-dispatch lead time. ROC-AUC values are close to chance (0.49–0.51). The 72.1% accuracy of the majority baseline is caused by class imbalance and corresponds to zero recall for orders taking more than five days to dispatch. No model artifact should be deployed from this dataset.
+No candidate demonstrates useful predictive discrimination for order-to-dispatch lead time. ROC-AUC values are close to chance (0.4839–0.5102). Average precision is also weak (0.2729–0.3039) relative to the test positive rate (0.279). Brier scores are reported as probability-error diagnostics, not evidence of discrimination. The 72.1% accuracy of the majority baseline is caused by class imbalance and corresponds to zero recall for orders taking more than five days to dispatch. No model artifact should be deployed from this dataset.
 
 The training script saves a model only if a candidate reaches ROC-AUC >= 0.55 and improves on the baseline by more than 0.02. With this dataset, it intentionally produces no model artifact.
 
