@@ -42,6 +42,8 @@ No candidate demonstrates useful predictive discrimination. ROC-AUC values are c
 
 The training script saves a model only if a candidate reaches ROC-AUC >= 0.55 and improves on the baseline by more than 0.02. With this dataset, it intentionally produces no model artifact.
 
+See the [extended feature signal audit](feature_signal_audit.md) for payment-method and identifier ablations, prior-only history features, and expanding time validation.
+
 ## Recommended data improvements
 
 Acquire pre-dispatch features such as fulfilment centre, carrier/service level, inventory availability, promised delivery window, destination region, warehouse backlog, dispatch cutoff, and lagged carrier/route performance. Validate using a time-based holdout and, ideally, a separate external dataset.
