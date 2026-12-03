@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from bisect import bisect_left
 from pathlib import Path
 
 import pandas as pd
@@ -38,28 +37,55 @@ def _timestamps(frame: pd.DataFrame, column: str, label: str) -> pd.Series:
 
 def build_dispatch_dataset(orders_path: Path, events_path: Path,
                            snapshots_path: Path | None = None,
-                           threshold_days: int = 5) -> tuple[pd.DataFrame, dict]:
+                           threshold_days: int = 5,
+                           history_orders_path: Path | None = None,
+                           history_events_path: Path | None = None) -> tuple[pd.DataFrame, dict]:
     if threshold_days != 5:
         raise ValueError("The current target contract is fixed at five days; update target naming and downstream API contracts before changing it.")
-    orders = pd.read_csv(orders_path, dtype={"order_id": "string"})
-    events = pd.read_csv(events_path, dtype={"order_id": "string"})
-    missing_orders = sorted(set(ORDER_REQUIRED) - set(orders.columns))
-    missing_events = sorted(set(EVENT_REQUIRED) - set(events.columns))
+    current_orders = pd.read_csv(orders_path, dtype={"order_id": "string"})
+    current_events = pd.read_csv(events_path, dtype={"order_id": "string"})
+    missing_orders = sorted(set(ORDER_REQUIRED) - set(current_orders.columns))
+    missing_events = sorted(set(EVENT_REQUIRED) - set(current_events.columns))
     if missing_orders or missing_events:
         raise ValueError(f"Missing required columns: orders={missing_orders}, events={missing_events}")
-    if orders.empty or events.empty:
-        raise ValueError("Orders and events files must both contain records.")
-    if orders.order_id.isna().any() or orders.order_id.str.strip().eq("").any():
+    if current_orders.empty or current_events.empty:
+        raise ValueError("Current orders and events files must both contain records.")
+    if current_orders.order_id.isna().any() or current_orders.order_id.str.strip().eq("").any():
         raise ValueError("orders.order_id must be non-empty.")
-    if orders.order_id.duplicated().any():
+    if current_orders.order_id.duplicated().any():
         raise ValueError("orders.order_id must be unique.")
-    if not set(events.order_id).issubset(set(orders.order_id)):
-        raise ValueError("Events contain order IDs not present in orders.")
+    current_ids = set(current_orders.order_id)
+    current_order_count = len(current_orders)
+    if not set(current_events.order_id).issubset(current_ids):
+        raise ValueError("Current events contain order IDs absent from current orders.")
 
-    orders = orders.copy()
-    events = events.copy()
+    if (history_orders_path is None) != (history_events_path is None):
+        raise ValueError("Provide both --history-orders and --history-events, or neither.")
+    if history_orders_path is not None:
+        history_orders = pd.read_csv(history_orders_path, dtype={"order_id": "string"})
+        history_events = pd.read_csv(history_events_path, dtype={"order_id": "string"})
+        missing_history_orders = sorted(set(ORDER_REQUIRED) - set(history_orders.columns))
+        missing_history_events = sorted(set(EVENT_REQUIRED) - set(history_events.columns))
+        if missing_history_orders or missing_history_events:
+            raise ValueError(f"Missing history columns: orders={missing_history_orders}, events={missing_history_events}")
+        history_ids = set(history_orders.order_id)
+        if history_ids & current_ids:
+            raise ValueError("History and current orders must not contain duplicate order IDs.")
+        if not set(history_events.order_id).issubset(history_ids):
+            raise ValueError("History events contain order IDs absent from history orders.")
+        orders = pd.concat([history_orders, current_orders], ignore_index=True)
+        events = pd.concat([history_events, current_events], ignore_index=True)
+    else:
+        orders = current_orders.copy()
+        events = current_events.copy()
     orders["_placed_at"] = _timestamps(orders, "order_placed_at", "orders")
     events["_event_at"] = _timestamps(events, "event_at", "events")
+    if history_orders_path is not None:
+        history_ids = set(orders.loc[~orders.order_id.isin(current_ids), "order_id"])
+        history_max = orders.loc[orders.order_id.isin(history_ids), "_placed_at"].max()
+        current_min = orders.loc[orders.order_id.isin(current_ids), "_placed_at"].min()
+        if history_max >= current_min:
+            raise ValueError("History orders must all precede the current period.")
     placed = orders.set_index("order_id")["_placed_at"]
     if (events._event_at < events.order_id.map(placed)).any():
         raise ValueError("An event occurs before its order was placed.")
@@ -116,12 +142,19 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
             left_on="_placed_at", right_on="_snapshot_at",
             by="warehouse_id", direction="backward", allow_exact_matches=True,
         )
-        snapshot_match_count = int(observed["_snapshot_at"].notna().sum())
+        observed["_has_snapshot"] = observed["_snapshot_at"].notna()
         # Remove the timestamp helper and ensure the snapshot is never from the future.
         observed = observed.drop(columns=["_snapshot_at"], errors="ignore")
     else:
+        observed["_has_snapshot"] = False
         for col in SNAPSHOT_REQUIRED[2:]:
             observed[col] = float("nan") if col not in {"carrier_route_id"} else "unknown"
+
+    # Context rows contribute only to strictly prior history; return current
+    # period rows only so the external validation table stays independent.
+    observed = observed.loc[observed.order_id.isin(current_ids)].copy()
+    current_multi_dispatch = int((dispatch_event_counts.reindex(current_ids).fillna(0) > 1).sum())
+    snapshot_match_count = int(observed["_has_snapshot"].sum())
 
     feature_columns = [
         "order_id", "order_placed_at", "destination_region", "warehouse_id",
@@ -140,10 +173,11 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
     result = observed[feature_columns].copy()
     result["dispatch_over_5_days"] = result["dispatch_over_5_days"].astype("int8")
     report = {
-        "orders_received": int(len(orders)),
+        "orders_received": int(current_order_count),
+        "history_orders_used_for_lagged_features": int(len(orders) - current_order_count),
         "orders_with_observed_dispatch": int(len(observed)),
-        "orders_without_dispatch_event_excluded_as_censored": int(len(orders) - len(observed)),
-        "orders_with_multiple_dispatch_events": orders_with_multiple_dispatch_events,
+        "orders_without_dispatch_event_excluded_as_censored": int(current_order_count - len(observed)),
+        "orders_with_multiple_dispatch_events": current_multi_dispatch,
         "dispatch_event_policy": "earliest dispatched event per order; source owner must confirm this is correct for split shipments",
         "threshold_days": threshold_days,
         "target": "1 when elapsed order-to-dispatch whole days > threshold_days",
@@ -158,12 +192,15 @@ def main() -> None:
     parser.add_argument("--orders", required=True, type=Path)
     parser.add_argument("--events", required=True, type=Path)
     parser.add_argument("--snapshots", type=Path)
+    parser.add_argument("--history-orders", type=Path, help="Optional earlier-period orders used only to construct lagged history features.")
+    parser.add_argument("--history-events", type=Path, help="Dispatch events corresponding to --history-orders.")
     parser.add_argument("--threshold-days", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     dataset, report = build_dispatch_dataset(
-        args.orders, args.events, args.snapshots, args.threshold_days
+        args.orders, args.events, args.snapshots, args.threshold_days,
+        args.history_orders, args.history_events
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     dataset.to_csv(args.output, index=False)
