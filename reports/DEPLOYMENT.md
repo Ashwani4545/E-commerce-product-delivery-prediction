@@ -65,7 +65,7 @@ GitHub Actions runs the same test suite on pushes and pull requests to `main`.
 ## Before production
 
 1. The project owner has confirmed that `shipping_date` represents warehouse dispatch. The five-day cutoff is a dataset analysis threshold, not a confirmed contractual SLA.
-2. Collect pre-dispatch operational predictors such as fulfilment centre, carrier/service level, inventory availability, dispatch cutoff, warehouse backlog and destination region.
+2. Collect order-time operational predictors such as fulfilment centre, carrier/service level, inventory availability, dispatch cutoff, warehouse backlog and destination region.
 3. Build lagged historical carrier/route features using only information available before each order.
 4. Validate on a later time period and an independent dataset.
 5. Review precision, recall, calibration and operational cost at the chosen threshold.
