@@ -70,7 +70,7 @@ pip install -r requirements.txt
 python -m pipelines.train --data data/ecommerce_orders_processed.xlsx --threshold-days 5
 ```
 
-The script derives the dispatch target from order and dispatch dates, checks legacy source columns, excludes post-outcome fields, and writes `reports/model_evaluation.json`. A model is saved only if it achieves ROC-AUC >= 0.55 and improves on the majority baseline by more than 0.02. The current dataset does not meet that gate.
+The script derives the dispatch target from order and dispatch dates, checks legacy source columns, excludes post-outcome fields, compares six candidate classifiers, and reports ROC-AUC, average precision and Brier score. It will not save an artifact without `--external-validation-data` pointing to a genuinely later, independent labelled export. A candidate is saved only after it clears the internal chronological ROC-AUC gate and then passes a separate, later, independent validation export on ROC-AUC and average precision. The supplied workbook does not meet the internal gate, and no independent future dataset is currently available. Therefore no model artifact is saved.
 
 ## API and interface
 
@@ -87,7 +87,52 @@ The API response uses `dispatch_over_5_days` and `dispatch_over_5_days_probabili
 pytest -q
 ```
 
-GitHub Actions runs the test suite and reproducible feature audit on pushes and pull requests.
+GitHub Actions runs unit tests, the dispatch-target training/evaluation path and the reproducible feature audit on pushes and pull requests.
+
+## Operational event-data path
+
+For a real order/warehouse export, validate and build an enriched modelling table:
+
+```bash
+python -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv
+python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv --threshold-days 5 --output data/operational_dispatch_model_table.csv --report reports/operational_dataset_build.json
+```
+
+The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. See [data acquisition plan](DATA_ACQUISITION_PLAN.md) and [target definition](TARGET_DEFINITION.md).
+
+## Architecture
+
+See [system architecture](docs/architecture.md) for the data, training, validation, API, UI and monitoring flow.
+
+```mermaid
+flowchart LR
+  A[Orders + events + snapshots] --> B[Validation and leakage-safe features]
+  B --> C[Time-based model experiments]
+  C --> D[Independent future validation]
+  D -->|Pass| E[Model artifact]
+  D -->|Fail / missing| F[Prediction disabled]
+  E --> G[FastAPI] --> H[Streamlit UI]
+  G --> I[API metrics]
+  G --> J[Outcome monitoring]
+```
+
+## Monitoring
+
+The API exposes aggregate request counts and latency at `/metrics` without retaining request payloads. Once a validated model is genuinely serving predictions and actual dispatch outcomes are available, evaluate the delayed outcomes:
+
+```bash
+python -m analysis.monitor_dispatch_model --predictions monitoring/predictions.csv --threshold-days 5 --output reports/dispatch_monitoring.json
+```
+
+Use the blank schema in [monitoring/predictions_template.csv](monitoring/predictions_template.csv). Unobserved dispatch outcomes remain censored and are excluded from classification metrics.
+
+## Deployment
+
+A Render Blueprint is provided in [render.yaml](render.yaml). It deploys only the honest demo scaffold. Without a validated model artifact, the API health check can pass but `/ready` and `/predict` intentionally return HTTP 503. See [deployment guide](reports/DEPLOYMENT.md). No hosting account has been connected or deployed automatically.
+
+## Screenshots
+
+Only genuine screenshots should be added after running the UI/API. See [screenshot capture checklist](docs/screenshots/README.md).
 
 ## Operational data needed next
 
@@ -104,7 +149,7 @@ Collect order-time information such as warehouse, carrier/service level, invento
 - Dataset provenance and representativeness are undocumented.
 - Dispatch-duration counts are unusually regular; this may indicate a generated target but does not prove it.
 - Checkout-time features currently perform at chance level.
-- No independent external validation dataset is available.
+- No independent future-period validation dataset is available; this is now a hard model-artifact gate.
 - This is an evaluation and application scaffold, not a validated operational decision system.
 
 ## Author
