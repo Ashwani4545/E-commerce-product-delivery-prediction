@@ -35,13 +35,13 @@ def load_data(path, sla_days=5):
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df = df.dropna(subset=list(required)).copy()
     df = df[df.shipping_date >= df.order_date].copy()
-    df["target"] = ((df.shipping_date - df.order_date).dt.days > sla_days).astype(int)
+    df["dispatch_over_5_days"] = ((df.shipping_date - df.order_date).dt.days > sla_days).astype(int)
     if "delivery_delayed" in df:
         supplied = pd.to_numeric(df.delivery_delayed, errors="coerce")
         if supplied.isna().any() or not supplied.isin([0, 1]).all():
             raise ValueError("delivery_delayed must contain only 0/1 values")
-        if not supplied.astype(int).equals(df.target.astype(int)):
-            raise ValueError("delivery_delayed conflicts with the SLA-derived target")
+        if not supplied.astype(int).equals(df.dispatch_over_5_days.astype(int)):
+            raise ValueError("legacy delivery_delayed conflicts with the dispatch-over-5-days target")
     df["order_value"] = df.price * df.quantity
     df["order_dayofweek"] = df.order_date.dt.dayofweek
     df["order_month"] = df.order_date.dt.month
@@ -52,7 +52,7 @@ def add_prior_history(df, entity, prefix):
     """Features use entity outcomes from strictly earlier days, never same-day rows."""
     out = df.copy()
     out["_day"] = out.order_date.dt.normalize()
-    daily = (out.groupby([entity, "_day"])["target"].agg(["sum", "count"])
+    daily = (out.groupby([entity, "_day"])["dispatch_over_5_days"].agg(["sum", "count"])
              .reset_index().sort_values([entity, "_day"], kind="stable"))
     grouped = daily.groupby(entity, sort=False)
     daily[f"{prefix}_prior_count"] = grouped["count"].cumsum() - daily["count"]
@@ -68,7 +68,7 @@ def add_history(df):
     out = add_prior_history(df, "customer_id", "customer")
     out = add_prior_history(out, "product_id", "product")
     out["_day"] = out.order_date.dt.normalize()
-    daily = out.groupby("_day")["target"].agg(["sum", "count"]).reset_index()
+    daily = out.groupby("_day")["dispatch_over_5_days"].agg(["sum", "count"]).reset_index()
     daily["global_prior_count"] = daily["count"].cumsum() - daily["count"]
     daily["global_prior_rate"] = (
         (daily["sum"].cumsum() - daily["sum"])
@@ -106,7 +106,7 @@ def score(y, probability):
 def run_audit(df):
     cut = int(len(df) * 0.8)
     train, test = df.iloc[:cut], df.iloc[cut:]
-    if train.target.nunique() != 2 or test.target.nunique() != 2:
+    if train.dispatch_over_5_days.nunique() != 2 or test.dispatch_over_5_days.nunique() != 2:
         raise ValueError("Both chronological partitions must contain both target classes")
     estimators = {
         "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced"),
@@ -126,9 +126,9 @@ def run_audit(df):
         results[set_name] = {}
         for model_name, estimator in estimators.items():
             model = make_model(numeric, categorical, estimator)
-            model.fit(train[cols], train.target)
+            model.fit(train[cols], train.dispatch_over_5_days)
             results[set_name][model_name] = score(
-                test.target, model.predict_proba(test[cols])[:, 1]
+                test.dispatch_over_5_days, model.predict_proba(test[cols])[:, 1]
             )
 
     history = add_history(df)
@@ -140,9 +140,9 @@ def run_audit(df):
     for name in ["logistic_regression", "extra_trees"]:
         model = make_model(hnum, hcat, estimators[name])
         cols = hnum + hcat
-        model.fit(history.iloc[:cut][cols], history.iloc[:cut].target)
+        model.fit(history.iloc[:cut][cols], history.iloc[:cut].dispatch_over_5_days)
         results["plus_prior_only_history"][name] = score(
-            history.iloc[cut:].target,
+            history.iloc[cut:].dispatch_over_5_days,
             model.predict_proba(history.iloc[cut:][cols])[:, 1]
         )
 
@@ -155,22 +155,23 @@ def run_audit(df):
         te = df[df.order_date.dt.normalize().isin(test_days)]
         model = make_model(NUM, CAT + ["payment_method"], estimators["logistic_regression"])
         cols = NUM + CAT + ["payment_method"]
-        model.fit(tr[cols], tr.target)
+        model.fit(tr[cols], tr.dispatch_over_5_days)
         rolling.append({
             "fold": fold, "test_start": str(test_days.min())[:10],
             "test_end": str(test_days.max())[:10], "train_rows": len(tr),
-            "test_rows": len(te), "test_delay_rate": round(float(te.target.mean()), 4),
-            "roc_auc": round(float(roc_auc_score(te.target,
+            "test_rows": len(te), "test_over_5_days_rate": round(float(te.dispatch_over_5_days.mean()), 4),
+            "roc_auc": round(float(roc_auc_score(te.dispatch_over_5_days,
                 model.predict_proba(te[cols])[:, 1])), 4),
         })
     durations = (df.shipping_date - df.order_date).dt.days.value_counts().sort_index()
     return {
-        "rows": len(df), "target_rate": round(float(df.target.mean()), 4),
+        "rows": len(df), "target_rate": round(float(df.dispatch_over_5_days.mean()), 4),
         "elapsed_day_counts": {str(int(k)): int(v) for k, v in durations.items()},
         "holdout": {"train_rows": len(train), "test_rows": len(test),
-                    "test_delay_rate": round(float(test.target.mean()), 4),
+                    "test_delay_rate": round(float(test.dispatch_over_5_days.mean()), 4),
                     "feature_ablation_metrics": results},
         "expanding_time_validation": rolling,
+        "target_definition": "1 when order-to-dispatch elapsed whole days > 5; not customer delivery lateness",
         "decision": "No tested feature set or time window demonstrates useful predictive signal; do not deploy.",
     }
 
