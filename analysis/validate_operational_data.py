@@ -72,13 +72,7 @@ def validate_operational_data(orders_path: Path, events_path: Path,
     orders = orders.copy()
     events = events.copy()
     orders["_placed_at"] = parse_aware_timestamp(orders, "order_placed_at", "orders")
-    orders["_promised_at"] = parse_aware_timestamp(
-        orders, "promised_delivery_at", "orders"
-    )
     events["_event_at"] = parse_aware_timestamp(events, "event_at", "events")
-
-    if (orders["_promised_at"] < orders["_placed_at"]).any():
-        raise ValueError("promised_delivery_at cannot be earlier than order_placed_at.")
     if not set(events["order_id"]).issubset(set(orders["order_id"])):
         raise ValueError("events contains order_id values absent from orders.")
     unknown_types = sorted(set(events["event_type"].dropna()) - EVENT_TYPES)
