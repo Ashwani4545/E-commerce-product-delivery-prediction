@@ -16,6 +16,7 @@ st.info(
 )
 
 with st.form("prediction_form"):
+    pseudonymous_order_id = st.text_input("Pseudonymous order ID (optional)", max_chars=128, help="Use a non-personal order key only if you need to join a later dispatch outcome for monitoring.")
     col1, col2 = st.columns(2)
     with col1:
         price = st.number_input("Product price", min_value=0.0, value=29.99, step=1.0)
@@ -42,6 +43,8 @@ if submitted:
         "order_dayofweek": order_dayofweek,
         "order_month": order_month,
     }
+    if pseudonymous_order_id.strip():
+        payload["order_id"] = pseudonymous_order_id.strip()
     try:
         response = requests.post(f"{api_base}/predict", json=payload, timeout=10)
         if response.status_code == 503:
