@@ -264,8 +264,6 @@ def main():
     else:
         if output.exists():
             output.unlink()
-        if output.exists():
-            output.unlink()
         print("No deployable model saved: internal signal and independent future-period validation are both required.")
     print(json.dumps(report, indent=2))
     if best_name is None:
