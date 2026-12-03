@@ -1,39 +1,58 @@
+import numpy as np
 from fastapi.testclient import TestClient
-from api import main
 
-class DummyModel:
-    def predict(self, frame):
-        assert "order_value" in frame.columns
-        return [1]
-    def predict_proba(self, frame):
-        return [[0.2, 0.8]]
+import api.main as api
 
-client = TestClient(main.app)
 
-def test_health_endpoint():
-    response = client.get("/health")
-    assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+VALID_PAYLOAD = {
+    "price": 29.99,
+    "quantity": 2,
+    "category": "Electronics",
+    "customer_segment": "Returning",
+    "channel": "Organic",
+    "device_type": "Mobile",
+    "order_dayofweek": 1,
+    "order_month": 11,
+}
 
-def test_prediction_returns_delay_probability(monkeypatch):
-    monkeypatch.setattr(main, "model", DummyModel())
-    payload = {
-        "price": 29.99, "quantity": 2, "category": "Electronics",
-        "customer_segment": "Regular", "channel": "Direct",
-        "device_type": "Mobile", "order_dayofweek": 1, "order_month": 11,
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 200
-    body = response.json()
-    assert body["delivery_delayed"] == 1
-    assert body["delay_probability"] == 0.8
-    assert body["prediction_label"] == "Delayed"
 
-def test_prediction_requires_trained_model(monkeypatch):
-    monkeypatch.setattr(main, "model", None)
-    payload = {
-        "price": 10, "quantity": 1, "category": "Home",
-        "customer_segment": "New", "channel": "Direct",
-        "device_type": "Mobile", "order_dayofweek": 0, "order_month": 1,
-    }
-    assert client.post("/predict", json=payload).status_code == 503
+def test_health_is_live_but_readiness_requires_model():
+    with TestClient(api.app) as client:
+        api.model = None
+        assert client.get("/health").status_code == 200
+        assert client.get("/ready").status_code == 503
+
+
+def test_prediction_is_unavailable_without_validated_model():
+    with TestClient(api.app) as client:
+        api.model = None
+        response = client.post("/predict", json=VALID_PAYLOAD)
+        assert response.status_code == 503
+
+
+def test_prediction_input_validation_rejects_invalid_values():
+    with TestClient(api.app) as client:
+        payload = {**VALID_PAYLOAD, "order_month": 13}
+        response = client.post("/predict", json=payload)
+        assert response.status_code == 422
+
+
+def test_prediction_response_contract_with_stub_model():
+    class StubModel:
+        def predict(self, frame):
+            assert frame.loc[0, "order_value"] == 59.98
+            return np.array([1])
+
+        def predict_proba(self, frame):
+            return np.array([[0.2, 0.8]])
+
+    with TestClient(api.app) as client:
+        api.model = StubModel()
+        response = client.post("/predict", json=VALID_PAYLOAD)
+        assert response.status_code == 200
+        assert response.json() == {
+            "delivery_delayed": 1,
+            "delay_probability": 0.8,
+            "prediction_label": "Delayed",
+        }
+        api.model = None
