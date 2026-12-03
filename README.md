@@ -70,7 +70,7 @@ pip install -r requirements.txt
 python -m pipelines.train --data data/ecommerce_orders_processed.xlsx --threshold-days 5
 ```
 
-The script derives the dispatch target from order and dispatch dates, checks legacy source columns, excludes post-outcome fields, compares six candidate classifiers, and reports ROC-AUC, average precision and Brier score. It will not save an artifact without `--external-validation-data` pointing to a genuinely later, independent labelled export. A candidate is saved only after it clears the internal chronological ROC-AUC gate and then passes a separate, later, independent validation export on ROC-AUC and average precision. The supplied workbook does not meet the internal gate, and no independent future dataset is currently available. Therefore no model artifact is saved.
+The script derives the dispatch target from order and dispatch dates, checks legacy source columns, excludes post-outcome fields, compares a majority baseline and five candidate classifiers, and reports ROC-AUC, average precision and Brier score. It will not save an artifact without `--external-validation-data` pointing to a genuinely later, independent labelled export. A candidate is saved only after it clears the internal chronological ROC-AUC gate and then passes a separate, later, independent validation export on ROC-AUC and average precision. The supplied workbook does not meet the internal gate, and no independent future dataset is currently available. Therefore no model artifact is saved.
 
 ## API and interface
 
@@ -117,6 +117,18 @@ flowchart LR
 ```
 
 ## Monitoring
+
+For enriched warehouse/event features, train from the CSV tables created by the operational builder. Keep a separate, later export for the external validation set:
+
+```bash
+python -m pipelines.train_operational \
+  --training-data data/operational_training_table.csv \
+  --external-validation-data data/operational_future_table.csv \
+  --output models/operational_dispatch_model.joblib \
+  --report reports/operational_model_evaluation.json
+```
+
+This pipeline compares Logistic Regression, Random Forest, Extra Trees, Gradient Boosting and HistGradientBoosting against a prior-probability baseline. It reports ROC-AUC, average precision and Brier score and saves an artifact only if internal chronological validation and the strictly later external period both pass. The operational artifact is kept separate from the existing demo API artifact; API schema integration is deliberately not enabled until real data and model acceptance are available.
 
 The API exposes aggregate request counts and latency at `/metrics` without retaining request payloads. Once a validated model is genuinely serving predictions and actual dispatch outcomes are available, evaluate the delayed outcomes:
 
