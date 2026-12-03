@@ -1,5 +1,7 @@
 # E-Commerce Delivery Delay Prediction
 
+![CI](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/workflows/ci.yml/badge.svg)
+
 A leakage-aware machine-learning project that investigates whether order details available at checkout can predict a delivery delay.
 
 > **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (chronological holdout ROC-AUC is approximately 0.49–0.51). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
