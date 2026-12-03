@@ -49,4 +49,4 @@ Acquire pre-dispatch features such as fulfilment centre, carrier/service level, 
 
 ## Caveat
 
-The dataset provenance is not documented. These metrics describe only this supplied workbook and this single stratified holdout; they do not establish real-world performance.
+The dataset provenance is not documented. Confirm whether `shipping_date` means dispatch or customer receipt: if it means dispatch, the target is order-to-dispatch lead time rather than end-to-end delivery delay. These metrics describe only this supplied workbook and this single stratified holdout; they do not establish real-world performance.
