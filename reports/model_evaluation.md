@@ -35,8 +35,10 @@ Rows are actual [within five days, over five days]; columns are predicted [withi
 
 - Majority baseline: `[[1442, 0], [558, 0]]`
 - Logistic Regression: `[[738, 704], [296, 262]]`
-- Random Forest: `[[1230, 212], [477, 81]]`
+- Random Forest: `[[1018, 424], [393, 165]]`
 - Extra Trees: `[[959, 483], [362, 196]]`
+- Gradient Boosting: `[[1442, 0], [558, 0]]`
+- HistGradientBoosting: `[[1431, 11], [555, 3]]`
 
 ## Decision
 
