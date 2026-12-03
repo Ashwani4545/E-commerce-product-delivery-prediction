@@ -51,8 +51,8 @@ def test_prediction_response_contract_with_stub_model():
         response = client.post("/predict", json=VALID_PAYLOAD)
         assert response.status_code == 200
         assert response.json() == {
-            "delivery_delayed": 1,
-            "delay_probability": 0.8,
-            "prediction_label": "Delayed",
+            "dispatch_over_5_days": 1,
+            "dispatch_over_5_days_probability": 0.8,
+            "prediction_label": "Over 5 days to dispatch",
         }
         api.model = None
