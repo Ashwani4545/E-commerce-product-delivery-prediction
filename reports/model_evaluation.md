@@ -38,7 +38,7 @@ Rows are actual [within five days, over five days]; columns are predicted [withi
 
 ## Decision
 
-No candidate demonstrates useful predictive discrimination for order-to-dispatch lead time. ROC-AUC values are close to chance (0.49–0.51). The 72.1% accuracy of the majority baseline is caused by class imbalance and corresponds to zero recall for delayed orders. No model artifact should be deployed from this dataset.
+No candidate demonstrates useful predictive discrimination for order-to-dispatch lead time. ROC-AUC values are close to chance (0.49–0.51). The 72.1% accuracy of the majority baseline is caused by class imbalance and corresponds to zero recall for orders taking more than five days to dispatch. No model artifact should be deployed from this dataset.
 
 The training script saves a model only if a candidate reaches ROC-AUC >= 0.55 and improves on the baseline by more than 0.02. With this dataset, it intentionally produces no model artifact.
 
@@ -46,7 +46,7 @@ See the [extended feature signal audit](feature_signal_audit.md) for payment-met
 
 ## Recommended data improvements
 
-Acquire order-time features such as fulfilment centre, carrier/service level, inventory availability, promised delivery window, destination region, warehouse backlog, dispatch cutoff, and lagged carrier/route performance. Validate using a time-based holdout and, ideally, a separate external dataset.
+Acquire order-time features such as fulfilment centre, carrier/service level, inventory availability, destination region, warehouse backlog, dispatch cutoff, package characteristics, and lagged carrier/warehouse dispatch performance. Validate using a time-based holdout and, ideally, a separate external dataset.
 
 ## Caveat
 
