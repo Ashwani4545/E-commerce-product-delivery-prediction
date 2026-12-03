@@ -62,3 +62,21 @@ def test_sla_boundary_and_chronological_order_are_preserved(tmp_path):
     assert X.index.tolist() == sorted(X.index.tolist(), reverse=True)
     assert y.loc[0] == 1
     assert y.loc[1] == 0
+
+
+def test_prior_entity_history_excludes_same_day_labels():
+    from analysis.feature_signal_audit import add_prior_history
+
+    frame = pd.DataFrame({
+        "customer_id": [7, 7, 7],
+        "order_date": pd.to_datetime([
+            "2025-01-01 09:00", "2025-01-01 18:00", "2025-01-02 09:00"
+        ]),
+        "target": [1, 0, 1],
+    })
+    result = add_prior_history(frame, "customer_id", "customer")
+
+    assert result.loc[0, "customer_prior_count"] == 0
+    assert result.loc[1, "customer_prior_count"] == 0
+    assert result.loc[2, "customer_prior_count"] == 2
+    assert result.loc[2, "customer_prior_rate"] == 0.5
