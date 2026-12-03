@@ -1,7 +1,4 @@
-from pathlib import Path
-
 import pandas as pd
-
 from pipelines.train import build_pipeline, prepare_training_data
 
 def test_training_pipeline_can_fit_small_sample(tmp_path):
