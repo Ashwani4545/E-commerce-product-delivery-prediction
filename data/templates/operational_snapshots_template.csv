@@ -1,1 +1,1 @@
-snapshot_at,warehouse_id,backlog_count,capacity_indicator,carrier_route_id,recent_completed_shipments,recent_on_time_rate\n
+snapshot_at,warehouse_id,backlog_count,capacity_indicator,carrier_route_id,recent_dispatched_orders,recent_over_5_day_dispatch_rate
