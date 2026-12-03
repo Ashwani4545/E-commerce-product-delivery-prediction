@@ -36,6 +36,11 @@ def load_data(path, sla_days=5):
     df = df.dropna(subset=list(required)).copy()
     df = df[df.shipping_date >= df.order_date].copy()
     df["dispatch_over_5_days"] = ((df.shipping_date - df.order_date).dt.days > sla_days).astype(int)
+    if "delivery_days" in df:
+        supplied_days = pd.to_numeric(df.delivery_days, errors="coerce")
+        elapsed = (df.shipping_date - df.order_date).dt.days
+        if supplied_days.isna().any() or not supplied_days.astype(int).equals(elapsed.astype(int)):
+            raise ValueError("legacy delivery_days does not match order-to-dispatch elapsed days")
     if "delivery_delayed" in df:
         supplied = pd.to_numeric(df.delivery_delayed, errors="coerce")
         if supplied.isna().any() or not supplied.isin([0, 1]).all():
@@ -165,10 +170,10 @@ def run_audit(df):
         })
     durations = (df.shipping_date - df.order_date).dt.days.value_counts().sort_index()
     return {
-        "rows": len(df), "target_rate": round(float(df.dispatch_over_5_days.mean()), 4),
+        "rows": len(df), "dispatch_over_5_days_rate": round(float(df.dispatch_over_5_days.mean()), 4),
         "elapsed_day_counts": {str(int(k)): int(v) for k, v in durations.items()},
         "holdout": {"train_rows": len(train), "test_rows": len(test),
-                    "test_delay_rate": round(float(test.dispatch_over_5_days.mean()), 4),
+                    "test_over_5_days_rate": round(float(test.dispatch_over_5_days.mean()), 4),
                     "feature_ablation_metrics": results},
         "expanding_time_validation": rolling,
         "target_definition": "1 when order-to-dispatch elapsed whole days > 5; not customer delivery lateness",
