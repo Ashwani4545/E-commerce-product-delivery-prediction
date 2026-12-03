@@ -56,3 +56,15 @@ def test_prediction_response_contract_with_stub_model():
             "prediction_label": "Over 5 days to dispatch",
         }
         api.model = None
+
+
+def test_metrics_endpoint_exposes_aggregate_request_counts_only():
+    with TestClient(api.app) as client:
+        api.model = None
+        client.get("/health")
+        response = client.get("/metrics")
+        assert response.status_code == 200
+        payload = response.json()
+        assert "requests" in payload
+        assert any(key.startswith("/health|") for key in payload["requests"])
+        assert "payload" not in response.text
