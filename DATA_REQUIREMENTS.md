@@ -1,10 +1,10 @@
 # Data Requirements for a Credible Delivery-Risk Model
 
-This document defines the data needed before this repository should become a business prediction service.
+This document defines the data needed before this repository should become a business prediction service. Blank CSV schemas are provided in `data/templates/`; they are templates, not sample or synthetic observations.
 
 ## 1. Agree on the business question
 
-The current workbook defines delay as more than five whole days between `order_date` and `shipping_date`. It is not known whether `shipping_date` means dispatch or customer receipt. Those are different outcomes.
+The current workbook defines a provisional interval breach as more than five whole days between `order_date` and `shipping_date`. The source does not establish whether `shipping_date` means dispatch or customer receipt. The workbook also contains `Pending`, `Shipped`, and `Returned` statuses, so its rows cannot safely be treated as completed customer deliveries without source-owner confirmation.
 
 For customer delivery promises, prefer:
 
@@ -16,7 +16,7 @@ Define `is_late = delivered_at > promised_delivery_at`, with explicit policies f
 
 If the intended use is dispatch-delay prediction, define a separate target based on `dispatched_at` and a documented dispatch SLA. Do not call dispatch delay customer delivery delay.
 
-## 2. Record the prediction timestamp
+The training command now defaults to `--shipping-date-meaning unconfirmed` and will not save a model artifact until the meaning is explicitly confirmed. This flag records a source-owner decision; it does not independently verify the data.\n\n## 2. Record the prediction timestamp
 
 Every training row must represent what was known at a specific decision point:
 
@@ -75,7 +75,7 @@ Collect only fields with a clear operational meaning. Avoid names, phone numbers
 - `recent_completed_shipments`
 - `recent_on_time_rate`, computed only from shipments completed before `snapshot_at`
 
-## 5. Data quality and evaluation requirements
+## 5. Validate incoming files\n\nUse the templates in `data/templates/` as column contracts. Once real source-system exports are available, run:\n\n```bash\npython -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv\n```\n\nThe validator checks required columns, unique order keys, explicit timezone offsets, event-to-order references, event chronology, and snapshot numeric ranges. It reports how many orders have a delivery event; it does not manufacture labels or decide how cancellations, returns, or partial shipments should be scored.\n\n## 6. Data quality and evaluation requirements
 
 - Include delivered, late, cancelled, returned, and still-open orders with explicit status definitions.
 - Do not label an open order on-time merely because its delivery date has not arrived; handle right-censoring separately.
@@ -87,7 +87,7 @@ Collect only fields with a clear operational meaning. Avoid names, phone numbers
 - Evaluate ROC-AUC, PR-AUC, calibration, precision/recall at a business-approved threshold, false-alert volume, and the cost of missed late orders.
 - Report performance by carrier, warehouse, service level, region, and time period where sample sizes permit.
 
-## 6. Production acceptance gate
+## 7. Production acceptance gate
 
 A model is not production-ready merely because a metric is above 0.5. Agree on a business baseline and minimum improvement before training. Require:
 
