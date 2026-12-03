@@ -1,240 +1,72 @@
-# 🐳 Docker Deployment Guide
+# Deployment Guide
 
-## Quick Start
+## Current deployment status
 
-### Prerequisites
-- Model file: `model/delivery_deay_model.pkl` (must be present)
+The application containers can be started, but **there is currently no validated model artifact**. The supplied workbook did not produce predictive signal above chance from the available order-time fields. Therefore, the API deliberately returns HTTP 503 from `/predict` until a validated model is available.
 
-### Deploy with Docker Compose (Recommended)
+Do not describe this repository as a production-ready delivery prediction service yet.
 
-1. **Clone/Setup Project**
-   ```bash
-   cd e:\PROJECTS\Advanced ML\E-commerce-product-delivery-prediction
-   ```
+## Local setup
 
-2. **Create Environment File** (Optional - uses defaults if not provided)
-   ```bash
-   # Copy the example file
-   copy .env.example .env
-   # Edit .env if you need custom values
-   ```
-
-3. **Build and Start Services**
-   ```bash
-   # Build images and start containers in detached mode
-   docker-compose up -d
-   
-   # Or, to see logs:
-   docker-compose up
-   ```
-
-4. **Access Applications**
-   - **FastAPI Docs**: http://localhost:8000/docs
-   - **Streamlit UI**: http://localhost:8501
-
-5. **View Logs**
-   ```bash
-   # View all logs
-   docker-compose logs -f
-   
-   # View specific service logs
-   docker-compose logs -f api
-   docker-compose logs -f streamlit
-   ```
-
-6. **Stop Services**
-   ```bash
-   docker-compose down
-   
-   # Remove volumes too (WARNING: clears data)
-   docker-compose down -v
-   ```
-
----
-
-## Individual Docker Commands
-
-### Build API Image Only
-```bash
-docker build -t ecommerce-api:latest .
-```
-
-### Build Streamlit Image Only
-```bash
-docker build -f Dockerfile.streamlit -t ecommerce-streamlit:latest .
-```
-
-### Run API Container
-```bash
-docker run -d \
-  --name ecommerce-api \
-  -p 8000:8000 \
-  -e MODEL_PATH=/app/model/delivery_deay_model.pkl \
-  -v %cd%\model:/app/model \
-  ecommerce-api:latest
-```
-
-### Run Streamlit Container
-```bash
-docker run -d \
-  --name ecommerce-streamlit \
-  -p 8501:8501 \
-  -e API_URL=http://localhost:8000 \
-  ecommerce-streamlit:latest
-```
-
----
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `API_URL` | `http://127.0.0.1:8000` | URL for API (Streamlit uses this) |
-| `MODEL_PATH` | `model/delivery_deay_model.pkl` | Path to ML model file |
-| `API_PORT` | `8000` | FastAPI port |
-| `STREAMLIT_PORT` | `8501` | Streamlit port |
-| `PYTHONUNBUFFERED` | `1` | Show Python output immediately |
-
----
-
-## Troubleshooting
-
-### Issue: Port already in use
-```bash
-# Windows - Find process using port 8000
-netstat -ano | findstr :8000
-
-# Kill process by PID
-taskkill /PID <PID> /F
-```
-
-### Issue: Cannot connect API → Streamlit
-- In Docker Compose, use `http://api:8000` (service name)
-- Already configured in docker-compose.yml
-
-### Issue: Model file not found
-```bash
-# Verify model exists
-ls model/delivery_deay_model.pkl
-
-# Check container logs
-docker-compose logs api
-```
-
-### Issue: Cannot build Docker image
-```bash
-# Clear Docker cache
-docker system prune -a
-
-# Rebuild
-docker-compose build --no-cache
-```
-
----
-
-## Production Deployment
-
-For production, consider:
-
-1. **Use specific image tags** instead of `latest`
-   ```yaml
-   image: ecommerce-api:v1.0.0
-   ```
-
-2. **Add resource limits** in docker-compose.yml
-   ```yaml
-   deploy:
-     resources:
-       limits:
-         cpus: '2'
-         memory: 1G
-   ```
-
-3. **Enable restart policies**
-   ```yaml
-   restart_policy:
-     condition: on-failure
-     delay: 5s
-     max_attempts: 3
-   ```
-
-4. **Use external reverse proxy** (Nginx, Traefik)
-
-5. **Set up logging** to external service
-
-6. **Configure health checks** (already done!)
-
----
-
-## Container Networking
-
-- **Network Name**: `ecommerce-network`
-- **API Container**: `ecommerce-api` (port 8000)
-- **Streamlit Container**: `ecommerce-streamlit` (port 8501)
-- Containers can communicate using service names (e.g., `http://api:8000`)
-
----
-
-## Docker Compose Health Checks
-
-- **API**: Health check every 30s, starts after 40s
-- **Streamlit**: Depends on API being healthy before starting
-
-Check health status:
-```bash
-docker-compose ps
-
-# Expected output:
-# ecommerce-api       ... healthy
-# ecommerce-streamlit ... up
-```
-
----
-
-## Useful Docker Commands
+Python 3.11 is recommended.
 
 ```bash
-# View running containers
-docker ps
-
-# View all containers
-docker ps -a
-
-# Remove containers
-docker rm <container_id>
-
-# Remove images
-docker rmi <image_id>
-
-# Check container stats
-docker stats
-
-# Execute command in running container
-docker exec -it ecommerce-api bash
-
-# Copy files from container
-docker cp ecommerce-api:/app/logs ./logs
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
----
+## Evaluate the supplied dataset
 
-## API Testing
+The workbook at `data/ecommerce_orders_processed.xlsx` is read by the training script:
 
 ```bash
-# Test prediction endpoint
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d "{\"price\": 29.99, \"quantity\": 2, \"category\": \"Electronics\", \"customer_segment\": \"Regular\", \"channel\": \"Direct\", \"device_type\": \"Mobile\", \"order_dayofweek\": 1, \"order_month\": 11, \"customer_risk_score\": 0.3}"
-
-# View API docs
-# Visit: http://localhost:8000/docs
+python -m pipelines.train
 ```
 
----
+This runs a chronological 80/20 holdout and compares the models with a majority-class baseline. A model artifact is saved only when the selected candidate meets the configured ROC-AUC and baseline-lift thresholds. With the current workbook, no model is saved.
 
-## Version Info
+## Run the API and UI
 
-- **Python**: 3.10
-- **FastAPI**: Latest
-- **Streamlit**: Latest
-- **Base Image**: python:3.10-slim
+```bash
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+In a second terminal:
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+- API docs: http://localhost:8000/docs
+- Health: http://localhost:8000/health
+- Readiness: http://localhost:8000/ready
+- Streamlit: http://localhost:8501
+
+The health endpoint indicates whether the API process is running. Readiness requires a model artifact.
+
+## Docker Compose
+
+```bash
+docker compose up --build
+```
+
+The API and Streamlit containers can start without a model. Prediction remains unavailable until a validated model is generated and included at `models/delivery_delay_model.joblib`.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+GitHub Actions runs the same test suite on pushes and pull requests to `main`.
+
+## Before production
+
+1. Confirm whether `shipping_date` represents dispatch or customer receipt.
+2. Collect pre-dispatch operational predictors such as fulfilment centre, carrier/service level, inventory availability, promised delivery window, warehouse backlog and destination region.
+3. Build lagged historical carrier/route features using only information available before each order.
+4. Validate on a later time period and an independent dataset.
+5. Review precision, recall, calibration and operational cost at the chosen threshold.
+6. Only then create and deploy a model artifact.
