@@ -1,88 +1,68 @@
-from fastapi import FastAPI
-from api.schemas import PredictionInput
-from api.model import load_model
-
-import pandas as pd
 import logging
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
-# ---------------------------------------------------
-# Logging Configuration
-# ---------------------------------------------------
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
+from api.model import load_model
+from api.schemas import PredictionInput
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------
-# FastAPI App
-# ---------------------------------------------------
 app = FastAPI(
     title="E-Commerce Delivery Delay Prediction API",
-    description="Predicts whether an e-commerce order will be delayed",
-    version="1.0.0"
+    description="Predicts delivery-delay risk for an order before dispatch.",
+    version="1.1.0",
 )
-
-# ---------------------------------------------------
-# CORS Middleware
-# ---------------------------------------------------
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Restrict in production
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-# ---------------------------------------------------
-# Load ML Model on Startup
-# ---------------------------------------------------
-model = None  # sklearn pipeline
-
+model = None
 
 @app.on_event("startup")
 def startup_event():
     global model
-    model = load_model()
-    logger.info("✅ ML model loaded successfully")
+    try:
+        model = load_model()
+        logger.info("Trained model loaded successfully.")
+    except FileNotFoundError as exc:
+        model = None
+        logger.warning("%s", exc)
 
-# ---------------------------------------------------
-# Prediction Endpoint
-# ---------------------------------------------------
-@app.post("/predict")
-def predict_delay(data: PredictionInput):
-    data_dict = data.dict()
-
-    # Calculate order_value if not provided
-    if data_dict.get("order_value") is None:
-        data_dict["order_value"] = data_dict["price"] * data_dict["quantity"]
-
-    logger.info(f"Prediction request received: {data_dict}")
-
-    input_df = pd.DataFrame([data_dict])
-
-    prediction = model.predict(input_df)[0]
-    probability = model.predict_proba(input_df)[0][1]
-
-    return {
-        "delivery_delayed": int(prediction),
-        "delay_probability": round(float(probability), 3)
-    }
-
-# ---------------------------------------------------
-# Health Check Endpoint
-# ---------------------------------------------------
-@app.get("/health")
-def health_check():
-    return {"status": "healthy"}
-
-# ---------------------------------------------------
-# Root Endpoint
-# ---------------------------------------------------
 @app.get("/")
 def root():
+    return {"message": "E-Commerce Delivery Delay Prediction API", "docs": "/docs"}
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "model_loaded": model is not None}
+
+@app.get("/ready")
+def readiness_check():
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model is unavailable. Train the model first.")
+    return {"status": "ready"}
+
+@app.post("/predict")
+def predict_delay(data: PredictionInput):
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model is unavailable. Train it using the README instructions.")
+    features = data.dict()
+    features["order_value"] = features["price"] * features["quantity"]
+    input_df = pd.DataFrame([features])
+    try:
+        prediction = int(model.predict(input_df)[0])
+        probability = float(model.predict_proba(input_df)[0][1])
+    except Exception as exc:
+        logger.exception("Prediction failed")
+        raise HTTPException(status_code=500, detail="Prediction failed. Check model and feature compatibility.") from exc
     return {
-        "message": "E-Commerce Delivery Delay Prediction API",
-        "docs": "/docs"
+        "delivery_delayed": prediction,
+        "delay_probability": round(probability, 4),
+        "prediction_label": "Delayed" if prediction == 1 else "On time",
     }
