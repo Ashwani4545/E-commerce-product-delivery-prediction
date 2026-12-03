@@ -73,6 +73,9 @@ def prepare_training_data(path: Path, sla_days: int = 5):
     X["order_month"] = df.order_date.dt.month
     for col in CATEGORICAL_FEATURES:
         X[col] = df[col].astype(str)
+    # Preserve chronological row order for a realistic future-period holdout.
+    X = X.loc[df.sort_values("order_date", kind="stable").index]
+    y = y.loc[X.index]
     return X, y
 
 
@@ -118,9 +121,11 @@ def main():
     args = parser.parse_args()
 
     X, y = prepare_training_data(Path(args.data), args.sla_days)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+    split_at = int(len(X) * 0.8)
+    X_train, X_test = X.iloc[:split_at], X.iloc[split_at:]
+    y_train, y_test = y.iloc[:split_at], y.iloc[split_at:]
+    if y_train.nunique() < 2 or y_test.nunique() < 2:
+        raise ValueError("Chronological train and test periods must each contain both classes.")
     candidates = {
         "majority_baseline": DummyClassifier(strategy="most_frequent"),
         "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced"),
@@ -159,7 +164,7 @@ def main():
         ],
         "sla_definition": f"delayed when elapsed whole days > {args.sla_days}",
         "class_counts": {str(int(k)): int(v) for k, v in y.value_counts().sort_index().items()},
-        "split": {"test_size": 0.2, "random_state": 42, "stratified": True},
+        "split": {"method": "chronological", "train_fraction": 0.8, "shuffle": False},
         "metrics": results,
         "selected_model": best_name,
         "deployment_decision": "model_saved" if best_name else "no_model_signal_detected",
