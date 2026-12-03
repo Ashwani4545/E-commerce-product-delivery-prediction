@@ -2,7 +2,7 @@
 
 ## Executive summary
 
-The supplied workbook contains 10,000 records across 365 calendar days. The provisional interval target is derived as `(shipping_date - order_date).days > 5`; the source meaning of `shipping_date` is unconfirmed. The seven observed elapsed-day values occur in near-equal counts, and the available checkout fields do not distinguish delayed from on-time orders in chronological validation.
+The supplied workbook contains 10,000 records across 365 calendar days. The target is `dispatch_over_5_days = 1` when `(shipping_date - order_date).days > 5`; the project owner confirmed that `shipping_date` is the warehouse dispatch date. The seven observed elapsed-day values occur in near-equal counts, and the available checkout fields do not distinguish over-five-day dispatch from within-five-days-to-dispatch orders in chronological validation.
 
 **Decision: do not deploy a predictor from this workbook.** More model tuning cannot manufacture operational information that is absent from the source data.
 
@@ -33,13 +33,13 @@ The same first-80%/last-20% chronological holdout was used. Preprocessing was fi
 
 Payment method did not improve discrimination. Raw IDs are not recommended production features: they did not create meaningful lift and can encourage memorization. Prior-history rates use labels from strictly earlier calendar days; records on the same date are excluded from one another's history to prevent same-day leakage. These features also did not help.
 
-The baseline pipeline's best ROC-AUC was 0.5102, effectively chance-level discrimination. Accuracy alone is misleading: an always-on-time classifier already achieves 72.1% accuracy while missing every delayed order.
+The baseline pipeline's best ROC-AUC was 0.5102, effectively chance-level discrimination. Accuracy alone is misleading: an always-within-five-days-to-dispatch classifier already achieves 72.1% accuracy while missing every over-five-day dispatch order.
 
 ## Expanding time validation
 
 Logistic Regression with checkout-time features plus payment method was trained on progressively larger past windows and tested on the next non-overlapping date block.
 
-| Fold | Test period | Test rows | Delay rate | ROC-AUC |
+| Fold | Test period | Test rows | Over-five-day dispatch rate | ROC-AUC |
 |---:|---|---:|---:|---:|
 | 1 | 2024-06-20 to 2024-08-19 | 1,615 | 28.79% | 0.4731 |
 | 2 | 2024-08-20 to 2024-10-19 | 1,655 | 27.73% | 0.4900 |
@@ -65,6 +65,6 @@ See [Data Requirements](../DATA_REQUIREMENTS.md) for a proposed event-level sche
 
 ## Caveats
 
-- Confirm whether `shipping_date` means dispatch or actual proof-of-delivery. The workbook also includes `Pending`, `Shipped`, and `Returned` statuses, so completed-delivery label eligibility must be defined before treating this as a customer-delivery target.
+- The target measures order-to-dispatch lead time only; it does not measure transit duration or customer arrival. The five-day cutoff is an analysis threshold, not a verified contractual SLA.
 - Workbook provenance, generation method, and representativeness are unknown.
 - These findings apply only to this workbook and the tested chronological splits.
