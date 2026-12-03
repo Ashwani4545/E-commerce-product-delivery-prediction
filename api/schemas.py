@@ -31,6 +31,6 @@ class PredictionInput(BaseModel):
 
 
 class PredictionOutput(BaseModel):
-    delivery_delayed: int = Field(ge=0, le=1)
-    delay_probability: float = Field(ge=0, le=1)
+    dispatch_over_5_days: int = Field(ge=0, le=1)
+    dispatch_over_5_days_probability: float = Field(ge=0, le=1)
     prediction_label: str
