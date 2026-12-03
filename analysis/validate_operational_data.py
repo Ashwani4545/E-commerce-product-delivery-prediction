@@ -1,7 +1,7 @@
-"""Validate source-owned order and tracking data before model development.
+"""Validate source-owned order and dispatch-event data before model development.
 
 This validates structure and chronology only. It does not fabricate records,
-infer missing delivery outcomes, or train a model.
+infer missing dispatch outcomes, or train a model.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 ORDER_COLUMNS = [
-    "order_id", "order_placed_at", "promised_delivery_at",
+    "order_id", "order_placed_at",
     "destination_region", "warehouse_id", "carrier_id", "service_level",
     "inventory_status_at_order",
 ]
@@ -22,7 +22,7 @@ EVENT_COLUMNS = [
 ]
 SNAPSHOT_COLUMNS = [
     "snapshot_at", "warehouse_id", "backlog_count", "capacity_indicator",
-    "carrier_route_id", "recent_completed_shipments", "recent_on_time_rate",
+    "carrier_route_id", "recent_dispatched_orders", "recent_over_5_day_dispatch_rate",
 ]
 EVENT_TYPES = {
     "picked", "packed", "dispatched", "in_transit", "out_for_delivery",
@@ -94,28 +94,26 @@ def validate_operational_data(orders_path: Path, events_path: Path,
     if snapshots_path is not None:
         snapshots = read_csv(snapshots_path, SNAPSHOT_COLUMNS, "snapshots")
         parse_aware_timestamp(snapshots, "snapshot_at", "snapshots")
-        for column in ("backlog_count", "recent_completed_shipments", "recent_on_time_rate"):
+        for column in ("backlog_count", "recent_dispatched_orders", "recent_over_5_day_dispatch_rate"):
             values = pd.to_numeric(snapshots[column], errors="coerce")
             if values.isna().any():
                 raise ValueError(f"snapshots.{column} must contain numeric values.")
-        if (pd.to_numeric(snapshots["recent_on_time_rate"]) < 0).any() or (
-            pd.to_numeric(snapshots["recent_on_time_rate"]) > 1
-        ).any():
-            raise ValueError("snapshots.recent_on_time_rate must be between 0 and 1.")
+        if ((pd.to_numeric(snapshots["recent_over_5_day_dispatch_rate"]) < 0) | (pd.to_numeric(snapshots["recent_over_5_day_dispatch_rate"]) > 1)).any():
+            raise ValueError("snapshots.recent_over_5_day_dispatch_rate must be between 0 and 1.")
         snapshot_count = int(len(snapshots))
 
-    delivered_ids = set(events.loc[events["event_type"] == "delivered", "order_id"])
+    dispatched_ids = set(events.loc[events["event_type"] == "dispatched", "order_id"])
     return {
         "orders": int(len(orders)),
         "events": int(len(events)),
-        "orders_with_delivery_event": len(delivered_ids),
-        "orders_without_delivery_event": int(len(orders) - len(delivered_ids)),
+        "orders_with_dispatch_event": len(dispatched_ids),
+        "orders_without_dispatch_event": int(len(orders) - len(dispatched_ids)),
         "snapshots": snapshot_count,
         "timezone": "timestamps parsed to UTC after requiring explicit ISO-8601 offsets",
         "labeling_note": (
-            "Only orders with a delivered event can be considered for a completed-delivery "
-            "label. Open, cancelled, returned, and partial-shipment policies must be agreed "
-            "with the data owner before training."
+            "Only orders with an authoritative dispatched event have an observed order-to-dispatch "
+            "duration. Still-open, cancelled, returned, and split orders need explicit "
+            "eligibility and censoring policies."
         ),
         "validation": "passed",
     }
