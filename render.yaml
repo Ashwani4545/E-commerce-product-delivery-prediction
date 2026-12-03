@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ecommerce-dispatch-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_PATH
+        value: /app/models/dispatch_over_5_days_model.joblib
+      - key: CORS_ALLOW_ORIGINS
+        value: https://ecommerce-dispatch-ui.onrender.com
+
+  - type: web
+    name: ecommerce-dispatch-ui
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.streamlit
+    dockerContext: .
+    envVars:
+      - key: API_URL
+        value: https://ecommerce-dispatch-api.onrender.com
