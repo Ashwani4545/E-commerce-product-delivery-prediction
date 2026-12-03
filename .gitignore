@@ -6,7 +6,8 @@ venv/
 .env
 .env.*
 !.env.example
-models/
+models/*
+!models/.gitkeep
 *.pkl
 *.joblib
 *.log
