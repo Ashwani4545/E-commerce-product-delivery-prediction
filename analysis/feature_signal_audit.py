@@ -19,6 +19,8 @@ CAT = ["category", "customer_segment", "channel", "device_type"]
 
 
 def load_data(path, threshold_days=5):
+    if threshold_days != 5:
+        raise ValueError("This audit uses the fixed dispatch_over_5_days target; changing the threshold requires updating the target contract first.")
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
