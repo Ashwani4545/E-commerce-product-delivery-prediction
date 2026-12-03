@@ -23,6 +23,8 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+      - name: Compile application modules
+        run: python -m compileall -q api app analysis pipelines
       - name: Verify dispatch-target training evaluation
         run: python -m pipelines.train --data data/ecommerce_orders_processed.xlsx --output /tmp/dispatch_over_5_days_model.joblib --report /tmp/model_evaluation.json
       - name: Verify operational training CLI
@@ -35,3 +37,7 @@ jobs:
         run: python -m analysis.monitor_feature_drift --help
       - name: Verify reproducible feature audit
         run: python -m analysis.feature_signal_audit --data data/ecommerce_orders_processed.xlsx --output /tmp/feature_signal_audit.json
+      - name: Build API Docker image
+        run: docker build -f Dockerfile -t ecommerce-dispatch-api:ci .
+      - name: Build Streamlit Docker image
+        run: docker build -f Dockerfile.streamlit -t ecommerce-dispatch-ui:ci .
