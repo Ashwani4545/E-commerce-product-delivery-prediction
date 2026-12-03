@@ -4,7 +4,7 @@
 
 - Source: `data/ecommerce_orders_processed.xlsx`
 - Records: 10,000
-- Target: `delivery_delayed = 1` when whole days between `order_date` and `shipping_date` are greater than 5
+- Provisional arithmetic target: whole days between `order_date` and `shipping_date` are greater than 5; source meaning of `shipping_date` is unconfirmed
 - Class distribution: 7,139 on-time (71.39%); 2,861 delayed (28.61%)
 - Missing values: 0 across all 17 source columns
 - Duplicate rows: 0
@@ -50,4 +50,4 @@ Acquire pre-dispatch features such as fulfilment centre, carrier/service level, 
 
 ## Caveat
 
-The dataset provenance is not documented. Confirm whether `shipping_date` means dispatch or customer receipt: if it means dispatch, the target measures order-to-dispatch lead time rather than end-to-end delivery delay. These metrics describe only this supplied workbook and this single chronological holdout; they do not establish real-world performance.
+The dataset provenance is not documented. `shipping_date` meaning is unconfirmed, and `Pending`, `Shipped`, and `Returned` rows are not proof of completed delivery. Treat these metrics as a study of the supplied interval label only, not customer delivery performance. These metrics describe only this supplied workbook and this single chronological holdout; they do not establish real-world performance.
