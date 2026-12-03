@@ -30,6 +30,7 @@ def test_excel_input_and_post_outcome_feature_exclusion(tmp_path):
     X, y = prepare_training_data(path)
     assert len(X) == 20
     assert set(y.unique()) == {0, 1}
+    assert y.name == "dispatch_over_5_days"
     assert set(X.columns) == {
         "price", "quantity", "order_value", "order_dayofweek", "order_month",
         "category", "customer_segment", "channel", "device_type",
