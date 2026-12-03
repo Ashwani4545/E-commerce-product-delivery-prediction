@@ -39,8 +39,8 @@ def _timestamps(frame: pd.DataFrame, column: str, label: str) -> pd.Series:
 def build_dispatch_dataset(orders_path: Path, events_path: Path,
                            snapshots_path: Path | None = None,
                            threshold_days: int = 5) -> tuple[pd.DataFrame, dict]:
-    if threshold_days < 0:
-        raise ValueError("threshold_days must be zero or greater.")
+    if threshold_days != 5:
+        raise ValueError("The current target contract is fixed at five days; update target naming and downstream API contracts before changing it.")
     orders = pd.read_csv(orders_path, dtype={"order_id": "string"})
     events = pd.read_csv(events_path, dtype={"order_id": "string"})
     missing_orders = sorted(set(ORDER_REQUIRED) - set(orders.columns))
