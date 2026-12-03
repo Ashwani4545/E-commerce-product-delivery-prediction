@@ -8,7 +8,6 @@ def write_inputs(tmp_path, event_time="2025-01-02T09:00:00+00:00"):
     orders = pd.DataFrame([{
         "order_id": "o-1",
         "order_placed_at": "2025-01-01T09:00:00+00:00",
-        "promised_delivery_at": "2025-01-05T09:00:00+00:00",
         "destination_region": "north",
         "warehouse_id": "wh-1",
         "carrier_id": "carrier-1",
@@ -33,7 +32,8 @@ def test_operational_contract_accepts_timezone_aware_data(tmp_path):
     result = validate_operational_data(orders, events)
     assert result["validation"] == "passed"
     assert result["orders"] == 1
-    assert result["orders_without_delivery_event"] == 1
+    assert result["orders_with_dispatch_event"] == 1
+    assert result["orders_without_dispatch_event"] == 0
 
 
 def test_operational_contract_rejects_timezone_naive_timestamps(tmp_path):
