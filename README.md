@@ -11,7 +11,7 @@ The target is defined as an order taking **more than 5 whole days** from `order_
 - `delivery_delayed = 1`: elapsed days > 5
 - `delivery_delayed = 0`: elapsed days <= 5
 
-The supplied workbook's `delivery_days` and `delivery_delayed` columns agree exactly with this definition. `shipping_date` is used only to construct the historical label and is never passed to the model.
+The supplied workbook's `delivery_days` and `delivery_delayed` columns agree exactly with this definition. `shipping_date` is used only to construct the historical label and is never passed to the model. **Confirm the business meaning of `shipping_date`:** if it is the dispatch date rather than the customer's receipt date, this target measures order-to-dispatch delay, not end-to-end delivery delay.
 
 ## Dataset audit
 
@@ -107,7 +107,7 @@ Collect operational data that is known before dispatch and has a plausible relat
 
 ## Limitations
 
-- The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented.
+- The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented. The meaning of `shipping_date` also needs confirmation.
 - No independent external validation dataset is available.
 - The current model candidates perform at chance level, so no trained artifact is shipped.
 - This project is an evaluation and application scaffold, not a validated logistics decision system.
