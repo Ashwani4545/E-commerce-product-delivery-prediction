@@ -70,6 +70,14 @@ python -m analysis.validate_operational_data --orders data/orders.csv --events d
 
 The validator checks schema, unique order IDs, explicit timezone offsets, event-to-order references, event chronology and snapshot numeric ranges. It reports orders with an authoritative dispatch event; it does not fabricate missing outcomes.
 
+Build an enriched modelling table with leakage-safe lagged warehouse/carrier features:
+
+```bash
+python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv --threshold-days 5 --output data/operational_dispatch_model_table.csv --report reports/operational_dataset_build.json
+```
+
+The builder excludes orders without an observed dispatch event as right-censored, joins only the latest warehouse snapshot at or before order placement, and computes entity history from outcomes strictly earlier than the current order.
+
 ## 6. Data quality and evaluation requirements
 
 - Only orders with a valid dispatched event have a fully observed order-to-dispatch duration.
