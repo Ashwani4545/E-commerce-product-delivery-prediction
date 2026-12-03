@@ -4,7 +4,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Delivery Delay Predictor", page_icon="📦", layout="centered")
 st.title("📦 E-Commerce Delivery Delay Predictor")
-st.caption("Estimate delivery-delay risk using order details available before dispatch.")
+st.caption("Estimate delivery-delay risk using information available when an order is placed.")
 
 api_base = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
 with st.form("prediction_form"):
@@ -12,11 +12,11 @@ with st.form("prediction_form"):
     with col1:
         price = st.number_input("Product price", min_value=0.0, value=29.99, step=1.0)
         quantity = st.number_input("Quantity", min_value=1, value=1, step=1)
-        category = st.selectbox("Category", ["Electronics", "Fashion", "Home", "Other"])
-        channel = st.selectbox("Order channel", ["Direct", "Campaign", "Referral", "Other"])
+        category = st.selectbox("Category", ["Books", "Electronics", "Beauty", "Toys", "Clothing", "Home"])
+        channel = st.selectbox("Order channel", ["Social", "Paid Search", "Email", "Organic"])
     with col2:
-        customer_segment = st.selectbox("Customer segment", ["New", "Regular", "Loyal", "Other"])
-        device_type = st.selectbox("Device", ["Mobile", "Desktop", "Tablet", "Other"])
+        customer_segment = st.selectbox("Customer segment", ["New", "Returning", "VIP"])
+        device_type = st.selectbox("Device", ["Mobile", "Desktop", "Tablet"])
         order_dayofweek = st.selectbox("Order day (0 = Monday)", list(range(7)))
         order_month = st.selectbox("Order month", list(range(1, 13)))
     submitted = st.form_submit_button("Predict delivery risk", type="primary")
@@ -31,7 +31,7 @@ if submitted:
     try:
         response = requests.post(f"{api_base}/predict", json=payload, timeout=15)
         if response.status_code == 503:
-            st.warning("The prediction model has not been trained or loaded yet. Follow the training steps in the README.")
+            st.warning("No validated prediction model is available yet. Review reports/model_evaluation.md and add stronger pre-dispatch data before deploying.")
         else:
             response.raise_for_status()
             result = response.json()
