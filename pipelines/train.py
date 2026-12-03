@@ -1,8 +1,7 @@
-"""Leakage-aware training and evaluation for delivery-delay prediction.
+"""Leakage-aware evaluation for a provisional order-to-shipping SLA target.
 
-The target is derived from the historical order-to-shipping interval. Only
-fields available at order placement are used as model inputs. A model artifact
-is written only when it beats a majority-class baseline by a meaningful margin.
+The business meaning of shipping_date must be explicitly confirmed before a
+model artifact can be saved. Only order-time fields are used as model inputs.
 """
 from __future__ import annotations
 
@@ -117,6 +116,13 @@ def main():
     parser.add_argument("--output", default="models/delivery_delay_model.joblib")
     parser.add_argument("--report", default="reports/model_evaluation.json")
     parser.add_argument("--sla-days", type=int, default=5)
+    parser.add_argument(
+        "--shipping-date-meaning",
+        choices=("unconfirmed", "dispatch", "delivery"),
+        default="unconfirmed",
+        help=("Confirm with the source-data owner whether shipping_date is dispatch "
+              "or actual customer delivery. The default blocks model artifact creation.")
+    )
     args = parser.parse_args()
 
     X, y = prepare_training_data(Path(args.data), args.sla_days)
@@ -152,7 +158,15 @@ def main():
         and results[name]["roc_auc"] >= 0.55
         and results[name]["roc_auc"] > baseline_auc + 0.02
     ]
-    best_name = max(eligible, key=lambda name: results[name]["roc_auc"]) if eligible else None
+    best_candidate = max(eligible, key=lambda name: results[name]["roc_auc"]) if eligible else None
+    # A strong metric cannot resolve an ambiguous label. Require explicit source-owner
+    # confirmation before allowing an artifact to be written.
+    best_name = best_candidate if args.shipping_date_meaning != "unconfirmed" else None
+    target_name = {
+        "unconfirmed": "order-to-shipping interval SLA breach (business meaning unconfirmed)",
+        "dispatch": "order-to-dispatch SLA breach",
+        "delivery": "order-to-customer-delivery SLA breach",
+    }[args.shipping_date_meaning]
     report = {
         "dataset": str(Path(args.data)),
         "rows_used": int(len(X)),
@@ -161,12 +175,19 @@ def main():
             "shipping_date", "delivery_days", "delivery_status", "delivery_delayed",
             "order_id", "customer_id", "product_id", "shipping_address", "billing_address"
         ],
-        "sla_definition": f"delayed when elapsed whole days > {args.sla_days}",
+        "shipping_date_meaning": args.shipping_date_meaning,
+        "target_definition": f"{target_name}; elapsed whole days > {args.sla_days}",
+        "sla_definition": f"breached when elapsed whole days > {args.sla_days}",
         "class_counts": {str(int(k)): int(v) for k, v in y.value_counts().sort_index().items()},
         "split": {"method": "chronological", "train_fraction": 0.8, "shuffle": False},
         "metrics": results,
+        "candidate_model": best_candidate,
         "selected_model": best_name,
-        "deployment_decision": "model_saved" if best_name else "no_model_signal_detected",
+        "deployment_decision": (
+            "model_saved" if best_name else
+            "target_semantics_unconfirmed" if args.shipping_date_meaning == "unconfirmed" else
+            "no_model_signal_detected"
+        ),
     }
     report_path = Path(args.report)
     report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -180,10 +201,13 @@ def main():
     else:
         if output.exists():
             output.unlink()
-        print("No deployable model saved: candidate models did not show sufficient ROC-AUC lift.")
+        if args.shipping_date_meaning == "unconfirmed":
+            print("No model artifact saved: confirm whether shipping_date means dispatch or customer delivery.")
+        else:
+            print("No deployable model saved: candidate models did not show sufficient ROC-AUC lift.")
     print(json.dumps(report, indent=2))
     if best_name is None:
-        print("\nConclusion: this dataset does not currently support reliable prediction from pre-order features.")
+        print("\nConclusion: no model artifact is approved. Confirm target semantics and obtain representative operational data before deployment.")
 
 
 if __name__ == "__main__":
