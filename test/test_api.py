@@ -5,6 +5,7 @@ import api.main as api
 
 
 VALID_PAYLOAD = {
+    "order_id": "pseudo-order-123",
     "price": 29.99,
     "quantity": 2,
     "category": "Electronics",
@@ -37,7 +38,7 @@ def test_prediction_input_validation_rejects_invalid_values():
         assert response.status_code == 422
 
 
-def test_prediction_response_contract_with_stub_model():
+def test_prediction_response_contract_with_stub_model(caplog):
     class StubModel:
         def predict(self, frame):
             assert frame.loc[0, "order_value"] == 59.98
@@ -55,6 +56,9 @@ def test_prediction_response_contract_with_stub_model():
             "dispatch_over_5_days_probability": 0.8,
             "prediction_label": "Over 5 days to dispatch",
         }
+        assert "prediction_event=" in caplog.text
+        assert "pseudo-order-123" in caplog.text
+        assert '"price"' not in caplog.text
         api.model = None
 
 
