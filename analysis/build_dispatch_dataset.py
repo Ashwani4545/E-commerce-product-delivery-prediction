@@ -65,6 +65,10 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
         raise ValueError("An event occurs before its order was placed.")
 
     dispatches = events.loc[events.event_type.eq("dispatched")].sort_values("_event_at")
+    dispatch_event_counts = dispatches.groupby("order_id").size()
+    orders_with_multiple_dispatch_events = int((dispatch_event_counts > 1).sum())
+    # The first dispatch event is the current order-level target convention.
+    # Multi-package/split shipments must be reviewed with the source owner.
     first_dispatch = dispatches.drop_duplicates("order_id", keep="first").set_index("order_id")["_event_at"]
     orders["_dispatched_at"] = orders.order_id.map(first_dispatch)
     orders["_elapsed_days"] = (orders._dispatched_at - orders._placed_at).dt.total_seconds() / 86400
@@ -139,6 +143,8 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
         "orders_received": int(len(orders)),
         "orders_with_observed_dispatch": int(len(observed)),
         "orders_without_dispatch_event_excluded_as_censored": int(len(orders) - len(observed)),
+        "orders_with_multiple_dispatch_events": orders_with_multiple_dispatch_events,
+        "dispatch_event_policy": "earliest dispatched event per order; source owner must confirm this is correct for split shipments",
         "threshold_days": threshold_days,
         "target": "1 when elapsed order-to-dispatch whole days > threshold_days",
         "feature_availability": "order-time fields and latest warehouse snapshot at or before order placement; lagged outcomes strictly before order placement",
