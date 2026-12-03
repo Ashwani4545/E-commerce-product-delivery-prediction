@@ -54,9 +54,9 @@ if submitted:
             result = response.json()
             probability = result["dispatch_over_5_days_probability"] * 100
             if result["dispatch_over_5_days"] == 1:
-                st.error(f"Model output: Delayed · Estimated probability: {probability:.1f}%")
+                st.error(f"Model output: Over 5 days to dispatch · Estimated probability: {probability:.1f}%")
             else:
-                st.success(f"Model output: On time · Estimated over-5-day dispatch probability: {probability:.1f}%")
+                st.success(f"Model output: Within 5 days to dispatch · Estimated over-5-day probability: {probability:.1f}%")
             st.caption("This estimates order-to-dispatch time only; it does not estimate customer arrival.")
     except requests.Timeout:
         st.error("The prediction API timed out. Please try again.")
