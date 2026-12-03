@@ -2,7 +2,7 @@
 
 A leakage-aware machine-learning project that investigates whether order details available at checkout can predict a delivery delay.
 
-> **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (test ROC-AUC is approximately 0.48–0.50). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
+> **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (chronological holdout ROC-AUC is approximately 0.49–0.51). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
 
 ## Problem and target
 
@@ -36,7 +36,7 @@ Excluded: `shipping_date`, `delivery_days`, `delivery_status`, `delivery_delayed
 
 ## Evaluation result
 
-A stratified 80/20 holdout (random state 42) was used to compare a majority-class baseline, Logistic Regression, Random Forest and Extra Trees. None of the ML candidates achieved ROC-AUC above 0.50 or showed useful lift over chance. Full metrics and confusion matrices are in [`reports/model_evaluation.md`](reports/model_evaluation.md) and [`reports/model_evaluation.json`](reports/model_evaluation.json).
+A chronological 80/20 holdout (earlier orders for training, latest orders for testing) was used to compare a majority-class baseline, Logistic Regression, Random Forest and Extra Trees. None of the ML candidates achieved ROC-AUC above 0.50 or showed useful lift over chance. Full metrics and confusion matrices are in [`reports/model_evaluation.md`](reports/model_evaluation.md) and [`reports/model_evaluation.json`](reports/model_evaluation.json).
 
 **Interpretation:** 71.4% accuracy from the majority baseline is not evidence of a useful predictor; it simply predicts every order as on-time and misses every delayed order. The supplied dataset does not support a credible checkout-time delay prediction claim.
 
@@ -85,15 +85,17 @@ streamlit run app/streamlit_app.py
 
 Open http://localhost:8501. `/health` reports process status; `/ready` and `/predict` return HTTP 503 until a validated model artifact exists. This is intentional: the application must not pretend that a weak model is production-ready.
 
-## Tests
+## Tests and continuous integration
 
 ```bash
 pytest -q
 ```
 
+GitHub Actions runs the test suite on pushes and pull requests to `main`.
+
 ## Docker
 
-Train/evaluate first. If a model is produced, then run:
+The containers can be built without a trained model; the API remains healthy but returns HTTP 503 for prediction until a validated model artifact exists. Train/evaluate first. If a model is produced, then run:
 
 ```bash
 docker compose up --build
