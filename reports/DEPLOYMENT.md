@@ -4,7 +4,7 @@
 
 The application containers can be started, but **there is currently no validated model artifact**. The supplied workbook did not produce predictive signal above chance from the available order-time fields. Therefore, the API deliberately returns HTTP 503 from `/predict` until a validated model is available.
 
-Do not describe this repository as a production-ready delivery prediction service yet.
+Do not describe this repository as a production-ready dispatch lead-time prediction service yet.
 
 ## Local setup
 
@@ -52,7 +52,7 @@ The health endpoint indicates whether the API process is running. Readiness requ
 docker compose up --build
 ```
 
-The API and Streamlit containers can start without a model. Prediction remains unavailable until a validated model is generated and included at `models/delivery_delay_model.joblib`.
+The API and Streamlit containers can start without a model. Prediction remains unavailable until a validated model is generated and included at `models/dispatch_over_5_days_model.joblib`.
 
 ## Tests
 
@@ -64,7 +64,7 @@ GitHub Actions runs the same test suite on pushes and pull requests to `main`.
 
 ## Before production
 
-1. Confirm whether `shipping_date` represents dispatch or customer receipt.
+1. The project owner has confirmed that `shipping_date` represents warehouse dispatch.
 2. Collect pre-dispatch operational predictors such as fulfilment centre, carrier/service level, inventory availability, promised delivery window, warehouse backlog and destination region.
 3. Build lagged historical carrier/route features using only information available before each order.
 4. Validate on a later time period and an independent dataset.
