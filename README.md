@@ -51,7 +51,13 @@ Excluded: `shipping_date`, `delivery_days`, `delivery_status`, `delivery_delayed
 
 A chronological 80/20 holdout (earlier orders for training, latest orders for testing) was used to compare a majority-class baseline, Logistic Regression, Random Forest and Extra Trees. None of the ML candidates achieved ROC-AUC above 0.50 or showed useful lift over chance. Full metrics and confusion matrices are in [`reports/model_evaluation.md`](reports/model_evaluation.md) and [`reports/model_evaluation.json`](reports/model_evaluation.json).
 
-**Interpretation:** 71.4% accuracy from the majority baseline is not evidence of a useful predictor; it simply predicts every order as on-time and misses every delayed order. The supplied dataset does not support a credible checkout-time delay prediction claim.
+**Interpretation:** 71.4% accuracy from the majority baseline is not evidence of a useful predictor; it simply predicts every order as on-time and misses every delayed order. The supplied dataset does not support a credible checkout-time delay prediction claim. The extended [feature signal audit](reports/feature_signal_audit.md) also tests payment method, raw IDs, strictly prior-only customer/product history, and five expanding time windows.
+
+Reproduce the extended investigation with:
+
+```bash
+python -m analysis.feature_signal_audit --data data/ecommerce_orders_processed.xlsx
+```
 
 ## Setup
 
