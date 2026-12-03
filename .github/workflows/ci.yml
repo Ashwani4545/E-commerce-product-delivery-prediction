@@ -25,5 +25,11 @@ jobs:
         run: pytest -q
       - name: Verify dispatch-target training evaluation
         run: python -m pipelines.train --data data/ecommerce_orders_processed.xlsx --output /tmp/dispatch_over_5_days_model.joblib --report /tmp/model_evaluation.json
+      - name: Verify operational training CLI
+        run: python -m pipelines.train_operational --help
+      - name: Verify operational feature builder CLI
+        run: python -m analysis.build_dispatch_dataset --help
+      - name: Verify delayed-outcome monitoring CLI
+        run: python -m analysis.monitor_dispatch_model --help
       - name: Verify reproducible feature audit
         run: python -m analysis.feature_signal_audit --data data/ecommerce_orders_processed.xlsx --output /tmp/feature_signal_audit.json
