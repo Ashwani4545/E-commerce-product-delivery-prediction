@@ -29,4 +29,6 @@ python -m pipelines.train \
   --threshold-days 5
 ```
 
-Only after a model is legitimately saved should the service be redeployed and `/ready` be expected to return HTTP 200. Protect the model artifact and any deployment credentials; never commit secrets.
+The enriched operational training pipeline writes a separate `operational_dispatch_model.joblib` artifact. That artifact is not yet wired into the current demo API request schema; do not point the current API at it. API schema/model integration is a separate engineering step after the source data and model are accepted. The current API artifact path is reserved for the original workbook feature contract and remains absent unless that exact pipeline passes its own external validation gate.
+
+Protect model artifacts and deployment credentials; never commit secrets.
