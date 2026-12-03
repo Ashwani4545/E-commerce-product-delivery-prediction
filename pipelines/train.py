@@ -1,7 +1,7 @@
-"""Leakage-aware evaluation for a provisional order-to-shipping SLA target.
+"""Leakage-aware training for predicting order-to-dispatch lead time.
 
-The business meaning of shipping_date must be explicitly confirmed before a
-model artifact can be saved. Only order-time fields are used as model inputs.
+The label is 1 when more than five whole days elapse between order placement
+and warehouse dispatch. It is not a customer-delivery lateness label.
 """
 from __future__ import annotations
 
@@ -38,7 +38,10 @@ def read_dataset(path: Path) -> pd.DataFrame:
     raise ValueError("Supported dataset formats are .csv, .xlsx and .xls")
 
 
-def prepare_training_data(path: Path, sla_days: int = 5):
+def prepare_training_data(path: Path, threshold_days: int = 5):
+    """Build the dispatch-over-threshold target from order and dispatch dates."""
+    if threshold_days < 0:
+        raise ValueError("threshold_days must be zero or greater.")
     df = read_dataset(path).copy()
     missing = sorted(set(REQUIRED_COLUMNS) - set(df.columns))
     if missing:
@@ -53,15 +56,22 @@ def prepare_training_data(path: Path, sla_days: int = 5):
         raise ValueError("No valid records remain after validating dates and numeric fields.")
 
     elapsed_days = (df.shipping_date - df.order_date).dt.days
-    y = (elapsed_days > sla_days).astype("int8")
+    y = (elapsed_days > threshold_days).astype("int8")
+    y.name = "dispatch_over_5_days"
+
+    # Legacy workbook names are checked as arithmetic aliases only.
+    if "delivery_days" in df.columns:
+        supplied_days = pd.to_numeric(df.delivery_days, errors="coerce")
+        if supplied_days.isna().any() or not supplied_days.astype(int).equals(elapsed_days.astype(int)):
+            raise ValueError("Legacy delivery_days does not match order-to-dispatch elapsed days.")
     if "delivery_delayed" in df.columns:
         supplied = pd.to_numeric(df.delivery_delayed, errors="coerce")
         if supplied.isna().any() or not supplied.isin([0, 1]).all():
-            raise ValueError("delivery_delayed must contain only 0/1 values.")
+            raise ValueError("Legacy delivery_delayed must contain only 0/1 values.")
         if not supplied.astype(int).equals(y.astype(int)):
-            raise ValueError("delivery_delayed conflicts with shipping_date - order_date > SLA.")
+            raise ValueError("Legacy delivery_delayed conflicts with the dispatch-over-5-days target.")
     if y.nunique() != 2:
-        raise ValueError("The dataset must contain both on-time and delayed records.")
+        raise ValueError("The dataset must contain both within-threshold and over-threshold records.")
 
     X = pd.DataFrame(index=df.index)
     X["price"] = df.price
@@ -71,7 +81,6 @@ def prepare_training_data(path: Path, sla_days: int = 5):
     X["order_month"] = df.order_date.dt.month
     for col in CATEGORICAL_FEATURES:
         X[col] = df[col].astype(str)
-    # Preserve chronological row order for a realistic future-period holdout.
     X = X.loc[df.sort_values("order_date", kind="stable").index]
     y = y.loc[X.index]
     return X, y
@@ -113,35 +122,20 @@ def evaluate(y_true, pred, proba):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", default="data/ecommerce_orders_processed.xlsx")
-    parser.add_argument("--output", default="models/delivery_delay_model.joblib")
+    parser.add_argument("--output", default="models/dispatch_over_5_days_model.joblib")
     parser.add_argument("--report", default="reports/model_evaluation.json")
-    parser.add_argument("--sla-days", type=int, default=5)
-    parser.add_argument(
-        "--shipping-date-meaning",
-        choices=("unconfirmed", "dispatch", "delivery"),
-        default="unconfirmed",
-        help=("Confirm with the source-data owner whether shipping_date is dispatch "
-              "or actual customer delivery. The default blocks model artifact creation.")
-    )
+    parser.add_argument("--threshold-days", "--sla-days", dest="threshold_days",
+                        type=int, default=5,
+                        help="Flag orders taking more than this many whole days to dispatch.")
     args = parser.parse_args()
 
-    if args.shipping_date_meaning == "delivery":
-        source = read_dataset(Path(args.data))
-        if "delivery_status" in source.columns:
-            statuses = source["delivery_status"].astype("string").str.strip().str.lower()
-            if (statuses != "delivered").any():
-                raise ValueError(
-                    "The delivery target requires completed-delivery records only. "
-                    "This dataset contains non-Delivered statuses; resolve completion, "
-                    "return, cancellation, and partial-shipment policy first."
-                )
-
-    X, y = prepare_training_data(Path(args.data), args.sla_days)
+    X, y = prepare_training_data(Path(args.data), args.threshold_days)
     split_at = int(len(X) * 0.8)
     X_train, X_test = X.iloc[:split_at], X.iloc[split_at:]
     y_train, y_test = y.iloc[:split_at], y.iloc[split_at:]
     if y_train.nunique() < 2 or y_test.nunique() < 2:
         raise ValueError("Chronological train and test periods must each contain both classes.")
+
     candidates = {
         "majority_baseline": DummyClassifier(strategy="most_frequent"),
         "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced"),
@@ -158,9 +152,9 @@ def main():
     for name, classifier in candidates.items():
         model = build_pipeline(classifier)
         model.fit(X_train, y_train)
-        pred = model.predict(X_test)
-        proba = model.predict_proba(X_test)[:, 1]
-        results[name] = evaluate(y_test, pred, proba)
+        results[name] = evaluate(
+            y_test, model.predict(X_test), model.predict_proba(X_test)[:, 1]
+        )
         fitted[name] = model
 
     baseline_auc = results["majority_baseline"]["roc_auc"]
@@ -169,36 +163,30 @@ def main():
         and results[name]["roc_auc"] >= 0.55
         and results[name]["roc_auc"] > baseline_auc + 0.02
     ]
-    best_candidate = max(eligible, key=lambda name: results[name]["roc_auc"]) if eligible else None
-    # A strong metric cannot resolve an ambiguous label. Require explicit source-owner
-    # confirmation before allowing an artifact to be written.
-    best_name = best_candidate if args.shipping_date_meaning != "unconfirmed" else None
-    target_name = {
-        "unconfirmed": "order-to-shipping interval SLA breach (business meaning unconfirmed)",
-        "dispatch": "order-to-dispatch SLA breach",
-        "delivery": "order-to-customer-delivery SLA breach",
-    }[args.shipping_date_meaning]
+    best_name = max(eligible, key=lambda name: results[name]["roc_auc"]) if eligible else None
     report = {
         "dataset": str(Path(args.data)),
         "rows_used": int(len(X)),
+        "target_name": "dispatch_over_5_days",
+        "target_definition": (
+            f"1 when whole calendar-day difference (shipping_date - order_date) "
+            f"> {args.threshold_days}; shipping_date is the warehouse dispatch date"
+        ),
+        "business_interpretation": "order-to-dispatch lead time only; not customer delivery lateness",
+        "threshold_days": args.threshold_days,
         "features": NUMERIC_FEATURES + CATEGORICAL_FEATURES,
         "excluded_columns": [
             "shipping_date", "delivery_days", "delivery_status", "delivery_delayed",
             "order_id", "customer_id", "product_id", "shipping_address", "billing_address"
         ],
-        "shipping_date_meaning": args.shipping_date_meaning,
-        "target_definition": f"{target_name}; elapsed whole days > {args.sla_days}",
-        "sla_definition": f"breached when elapsed whole days > {args.sla_days}",
-        "class_counts": {str(int(k)): int(v) for k, v in y.value_counts().sort_index().items()},
+        "class_counts": {
+            "within_threshold": int((y == 0).sum()),
+            "over_threshold": int((y == 1).sum()),
+        },
         "split": {"method": "chronological", "train_fraction": 0.8, "shuffle": False},
         "metrics": results,
-        "candidate_model": best_candidate,
         "selected_model": best_name,
-        "deployment_decision": (
-            "model_saved" if best_name else
-            "target_semantics_unconfirmed" if args.shipping_date_meaning == "unconfirmed" else
-            "no_model_signal_detected"
-        ),
+        "deployment_decision": "model_saved" if best_name else "no_predictive_signal_detected",
     }
     report_path = Path(args.report)
     report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,13 +200,10 @@ def main():
     else:
         if output.exists():
             output.unlink()
-        if args.shipping_date_meaning == "unconfirmed":
-            print("No model artifact saved: confirm whether shipping_date means dispatch or customer delivery.")
-        else:
-            print("No deployable model saved: candidate models did not show sufficient ROC-AUC lift.")
+        print("No deployable model saved: checkout-time features do not meet the evaluation gate.")
     print(json.dumps(report, indent=2))
     if best_name is None:
-        print("\nConclusion: no model artifact is approved. Confirm target semantics and obtain representative operational data before deployment.")
+        print("\nConclusion: the current dataset does not support reliable prediction of dispatch taking more than the configured threshold.")
 
 
 if __name__ == "__main__":
