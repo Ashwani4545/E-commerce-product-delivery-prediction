@@ -100,6 +100,10 @@ python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data
 
 The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See [data acquisition plan](DATA_ACQUISITION_PLAN.md) and [target definition](TARGET_DEFINITION.md).
 
+## Project readiness
+
+Track the seven workstreams and their remaining external dependencies in [PROJECT_READINESS.md](PROJECT_READINESS.md).
+
 ## Architecture
 
 See [system architecture](docs/architecture.md) for the data, training, validation, API, UI and monitoring flow.
