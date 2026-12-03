@@ -14,7 +14,7 @@ dispatch_over_5_days = ((shipping_date - order_date).dt.days > 5).astype("int8")
 
 - Positive (1): more than five whole days elapsed before dispatch.
 - Negative (0): five or fewer whole days elapsed before dispatch.
-- The threshold is configurable through `--threshold-days`.
+- The current repository contract is fixed at five days so the target name and API schema remain consistent. Change it only after business approval and a coordinated update to all downstream contracts.
 
 ## Still awaiting business confirmation
 
