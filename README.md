@@ -1,118 +1,117 @@
 # E-Commerce Delivery Delay Prediction
 
-A machine-learning application that estimates whether an e-commerce order will be delayed, using information available when the order is placed.
+A leakage-aware machine-learning project that investigates whether order details available at checkout can predict a delivery delay.
 
-> **Project status:** The API and Streamlit application are being made reproducible. A trained model is not committed to this repository. Train a model from your own dataset before using the prediction endpoint.
+> **Current result:** The supplied 10,000-row dataset is clean, but the tested checkout-time features do not show predictive signal (test ROC-AUC is approximately 0.48–0.50). The training pipeline therefore refuses to save a misleading model. The API and Streamlit interface are available, but prediction remains disabled until a better dataset or informative pre-dispatch features are available.
 
-## Problem
-Late deliveries can lead to customer dissatisfaction, refunds, and service-level agreement (SLA) breaches. This project explores a classification approach for identifying orders at risk of delay before dispatch.
+## Problem and target
 
-## Current functionality
-- Reproducible training script using a CSV dataset.
-- Scikit-learn preprocessing and Random Forest classification pipeline.
-- FastAPI prediction API with input validation and health/readiness endpoints.
-- Streamlit interface that calls the API.
-- Pytest coverage for the API and training pipeline.
-- Dockerfiles and Docker Compose configuration.
+The target is defined as an order taking **more than 5 whole days** from `order_date` to `shipping_date`:
 
-## Target definition
-The training script derives the target from `shipping_date - order_date`:
-- `delivery_delayed = 1` when delivery duration is greater than the configured SLA (default: 5 days).
-- `delivery_delayed = 0` otherwise.
+- `delivery_delayed = 1`: elapsed days > 5
+- `delivery_delayed = 0`: elapsed days <= 5
 
-The shipping date is used only to create the historical training label; it is not a prediction feature.
+The supplied workbook's `delivery_days` and `delivery_delayed` columns agree exactly with this definition. `shipping_date` is used only to construct the historical label and is never passed to the model.
 
-## Dataset
-The dataset is not included. Place your CSV at `data/ecommerce_orders_clean.csv` or pass another path using `--data`.
+## Dataset audit
 
-Required columns:
+Source file: `data/ecommerce_orders_processed.xlsx`
 
-| Column | Description |
-|---|---|
-| `order_date` | Date the order was placed |
-| `shipping_date` | Date the order was shipped/delivered, as represented by the source dataset |
-| `price` | Unit price |
-| `quantity` | Number of units |
-| `category` | Product category |
-| `customer_segment` | Segment known at order time |
-| `channel` | Order channel |
-| `device_type` | Device type |
+- 10,000 rows and 17 columns
+- No missing values or duplicate rows in the supplied workbook
+- 7,139 on-time examples (71.39%) and 2,861 delayed examples (28.61%)
+- `delivery_days` is exactly the whole-day difference between `shipping_date` and `order_date`
+- `delivery_delayed` is exactly `delivery_days > 5`
 
-Features: price, quantity, order value, order weekday, order month, category, customer segment, channel, and device type.
+The target is therefore trivially recoverable from post-order shipping information. Those post-outcome fields must not be model inputs. IDs and address strings are also excluded.
 
-The old `customer_risk_score` feature has been removed from the proposed training workflow because it was calculated using target labels from the full dataset and could leak future outcome information.
+## Feature policy
+
+Only information plausibly available when an order is placed is used:
+
+- Numeric: `price`, `quantity`, derived `order_value`, order weekday and order month
+- Categorical: `category`, `customer_segment`, `channel`, `device_type`
+
+Excluded: `shipping_date`, `delivery_days`, `delivery_status`, `delivery_delayed`, order/customer/product IDs, and shipping/billing addresses. `payment_method` is currently omitted from the feature set pending evidence that it contributes useful signal.
+
+## Evaluation result
+
+A stratified 80/20 holdout (random state 42) was used to compare a majority-class baseline, Logistic Regression, Random Forest and Extra Trees. None of the ML candidates achieved ROC-AUC above 0.50 or showed useful lift over chance. Full metrics and confusion matrices are in [`reports/model_evaluation.md`](reports/model_evaluation.md) and [`reports/model_evaluation.json`](reports/model_evaluation.json).
+
+**Interpretation:** 71.4% accuracy from the majority baseline is not evidence of a useful predictor; it simply predicts every order as on-time and misses every delayed order. The supplied dataset does not support a credible checkout-time delay prediction claim.
 
 ## Setup
-Python 3.10 or newer is recommended.
+
+Python 3.10+ is recommended.
 
 ```bash
 python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Train
+## Run the evaluation
+
+The included workbook is supported directly:
+
 ```bash
-python -m pipelines.train --data data/ecommerce_orders_clean.csv
+python -m pipelines.train
 ```
 
-Optional arguments:
+Or supply another CSV/XLSX file:
+
 ```bash
-python -m pipelines.train --data path/to/orders.csv --output models/delivery_delay_model.joblib --sla-days 5
+python -m pipelines.train --data path/to/orders.xlsx --sla-days 5
 ```
 
-The script uses a stratified train/test split, fits preprocessing on training data, prints a classification report and confusion matrix, and saves the fitted pipeline to `models/delivery_delay_model.joblib`.
+The script validates the target against the SLA definition, excludes post-outcome fields, compares models against a baseline, and writes an evaluation report. It saves `models/delivery_delay_model.joblib` **only if** a candidate achieves ROC-AUC >= 0.55 and beats the baseline by more than 0.02. Otherwise it removes any stale model artifact and reports that no deployable model was found.
 
-Do not report model performance until you have run this script on your actual dataset. Results depend on the dataset, target definition, and split.
+## API and interface
 
-## Run locally
 Start the API:
+
 ```bash
 uvicorn api.main:app --reload --port 8000
 ```
-API documentation: [http://localhost:8000/docs](http://localhost:8000/docs).
+
+API docs: http://localhost:8000/docs
 
 Start Streamlit in a second terminal:
+
 ```bash
 streamlit run app/streamlit_app.py
 ```
-Open [http://localhost:8501](http://localhost:8501).
 
-- `/health` checks whether the API process is running.
-- `/ready` returns HTTP 503 until a trained model is loaded.
-- `/predict` returns HTTP 503 if no trained model is available.
+Open http://localhost:8501. `/health` reports process status; `/ready` and `/predict` return HTTP 503 until a validated model artifact exists. This is intentional: the application must not pretend that a weak model is production-ready.
 
 ## Tests
+
 ```bash
 pytest -q
 ```
 
 ## Docker
-Train the model first, then build and start the services:
+
+Train/evaluate first. If a model is produced, then run:
+
 ```bash
-python -m pipelines.train --data data/ecommerce_orders_clean.csv
 docker compose up --build
 ```
-The API is exposed on port 8000 and Streamlit on port 8501.
 
-## Repository structure
-```text
-api/                 FastAPI endpoints, request schema, model loader
-app/                 Streamlit interface
-pipelines/train.py   Reproducible training entry point
-test/                API and training tests
-data/                Add your dataset locally (not committed)
-models/              Generated model artifact (not committed)
-```
+With the current dataset, no model is expected, so the API readiness check will remain unhealthy until a stronger dataset supports a model.
 
-## Limitations and next steps
-- Customer-history features are excluded until they can be generated from strictly past customer events and validated without temporal leakage.
-- MLflow tracking, automated retraining, drift monitoring, weather inputs, and ETA regression are not part of the current runnable workflow.
-- The model estimates a delay class/probability; it does not calculate an exact delivery date.
-- Evaluate precision, recall, F1, class balance, and calibration on a time-based holdout before considering operational use.
+## What would make this project genuinely predictive?
+
+Collect operational data that is known before dispatch and has a plausible relationship with delay, such as warehouse/fulfilment location, carrier, promised delivery window, inventory availability, warehouse backlog, destination region, carrier service level, dispatch cutoff, and historical carrier/route performance computed strictly from earlier records. Use a chronological holdout and evaluate calibration, precision/recall at an operational threshold, and performance across time and segments.
+
+## Limitations
+
+- The dataset appears highly regular and may be synthetic; its origin and collection process are undocumented.
+- No independent external validation dataset is available.
+- The current model candidates perform at chance level, so no trained artifact is shipped.
+- This project is an evaluation and application scaffold, not a validated logistics decision system.
 
 ## Author
+
 **Ashwani Pandey** · [GitHub](https://github.com/Ashwani4545)
