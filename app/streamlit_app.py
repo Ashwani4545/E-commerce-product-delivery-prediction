@@ -3,9 +3,9 @@ import os
 import requests
 import streamlit as st
 
-st.set_page_config(page_title="Delivery Risk Demo", page_icon="📦", layout="centered")
-st.title("📦 E-Commerce Delivery Risk")
-st.caption("Demo interface for a leakage-aware delivery-delay modelling project.")
+st.set_page_config(page_title="Dispatch Lead-Time Risk Demo", page_icon="📦", layout="centered")
+st.title("📦 E-Commerce Dispatch Lead-Time Risk")
+st.caption("Demo interface for a leakage-aware order-to-dispatch lead-time modelling project.")
 
 api_base = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
 
@@ -52,12 +52,12 @@ if submitted:
         else:
             response.raise_for_status()
             result = response.json()
-            probability = result["delay_probability"] * 100
-            if result["delivery_delayed"] == 1:
+            probability = result["dispatch_over_5_days_probability"] * 100
+            if result["dispatch_over_5_days"] == 1:
                 st.error(f"Model output: Delayed · Estimated probability: {probability:.1f}%")
             else:
-                st.success(f"Model output: On time · Estimated delay probability: {probability:.1f}%")
-            st.caption("A model estimate is not a guaranteed delivery date.")
+                st.success(f"Model output: On time · Estimated over-5-day dispatch probability: {probability:.1f}%")
+            st.caption("This estimates order-to-dispatch time only; it does not estimate customer arrival.")
     except requests.Timeout:
         st.error("The prediction API timed out. Please try again.")
     except requests.ConnectionError:
