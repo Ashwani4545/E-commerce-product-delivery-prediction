@@ -52,7 +52,9 @@ def test_conflicting_existing_target_is_rejected(tmp_path):
 def test_sla_boundary_and_chronological_order_are_preserved(tmp_path):
     frame = sample_orders().iloc[::-1].reset_index(drop=True)
     frame.loc[0, "shipping_date"] = frame.loc[0, "order_date"] + pd.Timedelta(days=6)
+    frame.loc[0, "delivery_days"] = 6
     frame.loc[1, "shipping_date"] = frame.loc[1, "order_date"] + pd.Timedelta(days=5)
+    frame.loc[1, "delivery_days"] = 5
     frame.loc[0, "delivery_delayed"] = 1
     frame.loc[1, "delivery_delayed"] = 0
     path = tmp_path / "reverse_orders.csv"
