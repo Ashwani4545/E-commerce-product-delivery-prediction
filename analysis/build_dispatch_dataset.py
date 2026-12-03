@@ -153,7 +153,9 @@ def build_dispatch_dataset(orders_path: Path, events_path: Path,
     # Context rows contribute only to strictly prior history; return current
     # period rows only so the external validation table stays independent.
     observed = observed.loc[observed.order_id.isin(current_ids)].copy()
-    current_multi_dispatch = int((dispatch_event_counts.reindex(current_ids).fillna(0) > 1).sum())
+    if observed.empty:
+        raise ValueError("No current-period orders have an observed dispatched event.")
+    current_multi_dispatch = int((dispatch_event_counts.reindex(list(current_ids)).fillna(0) > 1).sum())
     snapshot_match_count = int(observed["_has_snapshot"].sum())
 
     feature_columns = [
