@@ -1,58 +1,45 @@
-# STEP 2: Connect Streamlit UI to FastAPI
-# Step 2.1: Streamlit App (app/streamlit_app.py)
-import streamlit as st
-import requests
 import os
+import requests
+import streamlit as st
 
+st.set_page_config(page_title="Delivery Delay Predictor", page_icon="📦", layout="centered")
 st.title("📦 E-Commerce Delivery Delay Predictor")
+st.caption("Estimate delivery-delay risk using order details available before dispatch.")
 
-# Get API URL from environment variable, with fallback for local development
-api_url = os.getenv("API_URL", "http://127.0.0.1:8000") + "/predict"
+api_base = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
+with st.form("prediction_form"):
+    col1, col2 = st.columns(2)
+    with col1:
+        price = st.number_input("Product price", min_value=0.0, value=29.99, step=1.0)
+        quantity = st.number_input("Quantity", min_value=1, value=1, step=1)
+        category = st.selectbox("Category", ["Electronics", "Fashion", "Home", "Other"])
+        channel = st.selectbox("Order channel", ["Direct", "Campaign", "Referral", "Other"])
+    with col2:
+        customer_segment = st.selectbox("Customer segment", ["New", "Regular", "Loyal", "Other"])
+        device_type = st.selectbox("Device", ["Mobile", "Desktop", "Tablet", "Other"])
+        order_dayofweek = st.selectbox("Order day (0 = Monday)", list(range(7)))
+        order_month = st.selectbox("Order month", list(range(1, 13)))
+    submitted = st.form_submit_button("Predict delivery risk", type="primary")
 
-price = st.number_input("Product Price", min_value=0.0)
-quantity = st.number_input("Quantity", min_value=1)
-category = st.selectbox("Category", ["Electronics", "Fashion", "Home"])
-customer_segment = st.selectbox("Customer Segment", ["Regular", "Loyal", "New"])
-channel = st.selectbox("Order Channel", ["Direct", "Campaign", "Referral"])
-device_type = st.selectbox("Device", ["Mobile", "Desktop", "Tablet"])
-order_dayofweek = st.selectbox("Day of Week (0=Mon)", list(range(7)))
-order_month = st.selectbox("Month", list(range(1,13)))
-customer_risk_score = st.slider("Customer Risk Score", 0.0, 1.0)
-
-if st.button("Predict Delivery"):
+if submitted:
     payload = {
-        "price": price,
-        "quantity": quantity,
-        "category": category,
-        "customer_segment": customer_segment,
-        "channel": channel,
-        "device_type": device_type,
-        "order_dayofweek": order_dayofweek,
+        "price": price, "quantity": quantity, "category": category,
+        "customer_segment": customer_segment, "channel": channel,
+        "device_type": device_type, "order_dayofweek": order_dayofweek,
         "order_month": order_month,
-        "customer_risk_score": customer_risk_score
     }
-
     try:
-        response = requests.post(api_url, json=payload, timeout=10)
-        
-        if response.status_code != 200:
-            st.error(f"❌ API Error: {response.status_code}")
-            st.code(response.text)
+        response = requests.post(f"{api_base}/predict", json=payload, timeout=15)
+        if response.status_code == 503:
+            st.warning("The prediction model has not been trained or loaded yet. Follow the training steps in the README.")
         else:
+            response.raise_for_status()
             result = response.json()
-            
+            probability = result["delay_probability"] * 100
             if result["delivery_delayed"] == 1:
-                st.error(f"⚠️ Delivery likely delayed (Risk: {result['delay_probability']*100:.1f}%)")
+                st.error(f"Likely delayed · Estimated model probability: {probability:.1f}%")
             else:
-                st.success(f"✅ Delivery likely on time (Risk: {result['delay_probability']*100:.1f}%)")
-                
-    except requests.exceptions.ConnectionError:
-        st.error(f"❌ Cannot connect to API at {api_url.replace('/predict', '')}. Make sure FastAPI server is running.")
-        st.info("For Docker: Services should auto-connect. Check 'docker-compose logs api'")
-    except requests.exceptions.Timeout:
-        st.error("❌ Request timeout. The API is taking too long to respond.")
-    except requests.exceptions.JSONDecodeError:
-        st.error("❌ Invalid response from API")
-        st.code(response.text if response else "No response")
-    except Exception as e:
-        st.error(f"❌ Unexpected error: {str(e)}")
+                st.success(f"Likely on time · Estimated delay probability: {probability:.1f}%")
+            st.caption("This is a model estimate, not a guaranteed delivery date.")
+    except requests.RequestException as exc:
+        st.error(f"Could not reach the prediction API: {exc}")
