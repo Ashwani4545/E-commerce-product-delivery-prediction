@@ -2,7 +2,7 @@
 
 ## Executive summary
 
-The supplied workbook contains 10,000 records across 365 calendar days. The target is derived as `(shipping_date - order_date).days > 5`. The seven observed elapsed-day values occur in near-equal counts, and the available checkout fields do not distinguish delayed from on-time orders in chronological validation.
+The supplied workbook contains 10,000 records across 365 calendar days. The provisional interval target is derived as `(shipping_date - order_date).days > 5`; the source meaning of `shipping_date` is unconfirmed. The seven observed elapsed-day values occur in near-equal counts, and the available checkout fields do not distinguish delayed from on-time orders in chronological validation.
 
 **Decision: do not deploy a predictor from this workbook.** More model tuning cannot manufacture operational information that is absent from the source data.
 
@@ -65,6 +65,6 @@ See [Data Requirements](../DATA_REQUIREMENTS.md) for a proposed event-level sche
 
 ## Caveats
 
-- Confirm whether `shipping_date` means dispatch or customer receipt. If it means dispatch, the current label is order-to-dispatch lead time, not end-to-end delivery delay.
+- Confirm whether `shipping_date` means dispatch or actual proof-of-delivery. The workbook also includes `Pending`, `Shipped`, and `Returned` statuses, so completed-delivery label eligibility must be defined before treating this as a customer-delivery target.
 - Workbook provenance, generation method, and representativeness are unknown.
 - These findings apply only to this workbook and the tested chronological splits.
