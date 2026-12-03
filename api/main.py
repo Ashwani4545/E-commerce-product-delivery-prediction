@@ -22,7 +22,7 @@ def configured_cors_origins() -> list[str]:
 
 
 app = FastAPI(
-    title="E-Commerce Delivery Delay Prediction API",
+    title="E-Commerce Dispatch Lead-Time Risk API",
     description=(
         "Prediction service scaffold. Predictions are enabled only when a "
         "validated model artifact is available."
@@ -54,7 +54,7 @@ def startup_event():
 @app.get("/")
 def root():
     return {
-        "service": "ecommerce-delivery-delay-api",
+        "service": "ecommerce-dispatch-lead-time-api",
         "status_endpoint": "/health",
         "readiness_endpoint": "/ready",
         "docs": "/docs",
@@ -79,7 +79,7 @@ def readiness_check():
 
 
 @app.post("/predict", response_model=PredictionOutput)
-def predict_delay(data: PredictionInput):
+def predict_dispatch_lead_time(data: PredictionInput):
     if model is None:
         raise HTTPException(
             status_code=503,
@@ -100,7 +100,7 @@ def predict_delay(data: PredictionInput):
         ) from exc
 
     return {
-        "delivery_delayed": prediction,
-        "delay_probability": round(probability, 4),
-        "prediction_label": "Delayed" if prediction == 1 else "On time",
+        "dispatch_over_5_days": prediction,
+        "dispatch_over_5_days_probability": round(probability, 4),
+        "prediction_label": "Over 5 days to dispatch" if prediction == 1 else "Within 5 days to dispatch",
     }
