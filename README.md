@@ -7,7 +7,7 @@ A leakage-aware machine-learning project investigating whether information avail
 
 **Target semantics are confirmed:** `shipping_date` in the supplied workbook is the warehouse dispatch date. This project predicts order-to-dispatch lead time, not customer delivery lateness.
 
-> **Current result:** The 10,000-row dataset is clean, but checkout-time features show almost no predictive signal (chronological holdout ROC-AUC approximately 0.49–0.51). No misleading model artifact is shipped. Prediction remains disabled until a model passes the evaluation gate.
+> **Current result:** The 10,000-row dataset is clean, but checkout-time features show almost no predictive signal (expanded chronological holdout ROC-AUC approximately 0.484–0.510). No misleading model artifact is shipped. Prediction remains disabled until a model passes the evaluation gate.
 
 ## Target definition
 
