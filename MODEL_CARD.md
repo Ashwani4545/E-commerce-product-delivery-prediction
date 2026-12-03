@@ -1,4 +1,4 @@
-# Model Card: E-Commerce Logistics SLA Risk
+# Model Card: Order-to-Dispatch Lead-Time Risk
 
 ## Status
 
@@ -12,15 +12,15 @@ The repository demonstrates a leakage-aware tabular ML workflow, evaluation repo
 
 ## Target definition
 
-The supplied workbook currently supports only a provisional label: the whole-day difference between `order_date` and `shipping_date` is greater than five days. The source meaning of `shipping_date` is unconfirmed, and the workbook includes non-delivered statuses (`Pending`, `Shipped`, `Returned`).
+The project owner confirmed that `shipping_date` is the warehouse dispatch date. The target is `dispatch_over_5_days = 1` when the whole-day difference between `order_date` and `shipping_date` is greater than five days.
 
-**Important semantic limitation:** do not describe this as customer delivery lateness until the source owner confirms that `shipping_date` is actual proof-of-delivery and confirms which records are eligible completed deliveries. If it is dispatch, this is an order-to-dispatch SLA label.
+**Important semantic limitation:** this measures order-to-dispatch lead time only, not transit duration or customer arrival. The five-day cutoff is an analysis threshold inherited from the workbook, not a confirmed contractual SLA.
 
 ## Data
 
 - Supplied workbook: 10,000 records, 17 columns
 - Missing values and duplicate rows: none found in the supplied workbook
-- Class distribution: 71.39% on-time and 28.61% delayed
+- Class distribution: 71.39% within five days to dispatch and 28.61% over five days to dispatch
 - Data provenance and collection methodology: not documented
 - Dataset realism and representativeness: not independently established
 
@@ -38,7 +38,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 
 ## Risks and limitations
 
-- The target's business meaning is unresolved.
+- Dataset provenance and representativeness are undocumented.
 - Dataset provenance is undocumented and the data may be synthetic.
 - Current features may not capture fulfilment or carrier conditions.
 - No calibration, subgroup fairness, drift, or external validation study has been completed.
@@ -46,7 +46,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 
 ## Conditions before deployment
 
-1. Confirm target semantics and completed-order eligibility with the source owner; obtain documented, representative operational data.
+1. Obtain documented, representative operational data with authoritative dispatch events.
 2. Add legitimate pre-decision features such as fulfilment centre, carrier/service level, inventory availability, promised window, backlog, and lagged route performance.
 3. Use rolling chronological validation and an untouched external test set.
 4. Evaluate calibration, operating thresholds, segment performance, drift, and business costs.
