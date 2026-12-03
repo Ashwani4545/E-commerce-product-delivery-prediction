@@ -28,7 +28,7 @@ EVENT_TYPES = {
     "picked", "packed", "dispatched", "in_transit", "out_for_delivery",
     "delivered", "exception", "returned", "cancelled",
 }
-TZ_SUFFIX = re.compile(r"(?:Z|[+-]\\d{2}:\\d{2})$")
+TZ_SUFFIX = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
 
 
 def read_csv(path: Path, required: list[str], label: str) -> pd.DataFrame:
@@ -133,7 +133,7 @@ def main() -> None:
     rendered = json.dumps(result, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
 
 
