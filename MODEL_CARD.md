@@ -41,7 +41,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 - Dataset provenance and representativeness are undocumented.
 - Dataset provenance is undocumented and the data may be synthetic.
 - Current features may not capture fulfilment or carrier conditions.
-- No calibration, subgroup fairness, drift, or external validation study has been completed.
+- No external operational dataset is currently available. The repository now includes a separate operational feature builder, candidate-model training pipeline, independent future-period acceptance gate, aggregate API request metrics, and delayed-outcome monitoring script. These are scaffolding only until genuine data are supplied and the external validation gate passes.
 - The current results must not be generalized to a real retailer or logistics network.
 
 ## Conditions before deployment
@@ -51,4 +51,4 @@ These results do not support a useful predictor. A single holdout is not a subst
 3. Use rolling chronological validation and an untouched external test set.
 4. Evaluate calibration, operating thresholds, segment performance, drift, and business costs.
 5. Obtain data-owner, privacy, security, and business approval.
-6. Only then train, version, monitor, and deploy an accepted model.
+6. Only then integrate the operational model artifact into the API schema, version, monitor, and deploy an accepted model.
