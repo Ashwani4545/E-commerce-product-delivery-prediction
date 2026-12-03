@@ -1,4 +1,4 @@
-# Model Card: E-Commerce Delivery Delay
+# Model Card: E-Commerce Logistics SLA Risk
 
 ## Status
 
@@ -12,9 +12,9 @@ The repository demonstrates a leakage-aware tabular ML workflow, evaluation repo
 
 ## Target definition
 
-The current implementation labels an order as delayed when the whole-day difference between `order_date` and `shipping_date` is greater than five days.
+The supplied workbook currently supports only a provisional label: the whole-day difference between `order_date` and `shipping_date` is greater than five days. The source meaning of `shipping_date` is unconfirmed, and the workbook includes non-delivered statuses (`Pending`, `Shipped`, `Returned`).
 
-**Important semantic limitation:** the dataset documentation does not establish whether `shipping_date` means dispatch or customer receipt. If it means dispatch, the target is order-to-dispatch lead time, not end-to-end delivery delay. Confirm this with the data owner before using the label name in a business setting.
+**Important semantic limitation:** do not describe this as customer delivery lateness until the source owner confirms that `shipping_date` is actual proof-of-delivery and confirms which records are eligible completed deliveries. If it is dispatch, this is an order-to-dispatch SLA label.
 
 ## Data
 
@@ -46,7 +46,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 
 ## Conditions before deployment
 
-1. Confirm target semantics and obtain documented, representative operational data.
+1. Confirm target semantics and completed-order eligibility with the source owner; obtain documented, representative operational data.
 2. Add legitimate pre-decision features such as fulfilment centre, carrier/service level, inventory availability, promised window, backlog, and lagged route performance.
 3. Use rolling chronological validation and an untouched external test set.
 4. Evaluate calibration, operating thresholds, segment performance, drift, and business costs.
