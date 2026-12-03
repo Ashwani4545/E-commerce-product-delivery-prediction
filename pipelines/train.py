@@ -42,8 +42,8 @@ def read_dataset(path: Path) -> pd.DataFrame:
 
 def prepare_training_data(path: Path, threshold_days: int = 5):
     """Build the dispatch-over-threshold target from order and dispatch dates."""
-    if threshold_days < 0:
-        raise ValueError("threshold_days must be zero or greater.")
+    if threshold_days != 5:
+        raise ValueError("The current target contract is fixed at five days; update target naming and downstream API contracts before changing it.")
     df = read_dataset(path).copy()
     missing = sorted(set(REQUIRED_COLUMNS) - set(df.columns))
     if missing:
