@@ -3,6 +3,7 @@ services:
     name: ecommerce-dispatch-api
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
@@ -16,6 +17,7 @@ services:
     name: ecommerce-dispatch-ui
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile.streamlit
     dockerContext: .
     envVars:
