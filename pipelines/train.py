@@ -123,6 +123,33 @@ def evaluate(y_true, pred, proba):
     }
 
 
+def validate_external_period(training_raw: pd.DataFrame, external_raw: pd.DataFrame) -> None:
+    """Require a later, independently keyed export when order IDs are available."""
+    if "order_date" not in external_raw.columns:
+        raise ValueError("External validation data must contain order_date.")
+    train_dates = pd.to_datetime(training_raw["order_date"], errors="coerce")
+    external_dates = pd.to_datetime(external_raw["order_date"], errors="coerce")
+    train_max_date = train_dates.max()
+    external_min_date = external_dates.min()
+    if pd.isna(train_max_date) or pd.isna(external_min_date) or external_min_date <= train_max_date:
+        raise ValueError("External validation must be a strictly later, non-overlapping time period.")
+
+    train_has_ids = "order_id" in training_raw.columns
+    external_has_ids = "order_id" in external_raw.columns
+    if train_has_ids != external_has_ids:
+        raise ValueError("Both training and external validation exports must include order_id to verify independence.")
+    if train_has_ids:
+        train_ids = training_raw["order_id"].astype("string").str.strip()
+        external_ids = external_raw["order_id"].astype("string").str.strip()
+        if train_ids.isna().any() or train_ids.eq("").any() or train_ids.duplicated().any():
+            raise ValueError("Training order_id values must be present and unique.")
+        if external_ids.isna().any() or external_ids.eq("").any() or external_ids.duplicated().any():
+            raise ValueError("External validation order_id values must be present and unique.")
+        overlap = set(train_ids) & set(external_ids)
+        if overlap:
+            raise ValueError("Training and external validation order IDs must not overlap.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", default="data/ecommerce_orders_processed.xlsx")
@@ -186,12 +213,8 @@ def main():
     external_pass = False
     if args.external_validation_data is not None and candidate_name is not None:
         external_raw = read_dataset(args.external_validation_data)
-        if "order_date" not in external_raw.columns:
-            raise ValueError("External validation data must contain order_date.")
-        train_max_date = pd.to_datetime(read_dataset(Path(args.data))["order_date"], errors="coerce").max()
-        external_min_date = pd.to_datetime(external_raw["order_date"], errors="coerce").min()
-        if pd.isna(train_max_date) or pd.isna(external_min_date) or external_min_date <= train_max_date:
-            raise ValueError("External validation must be a strictly later, non-overlapping time period.")
+        training_raw = read_dataset(Path(args.data))
+        validate_external_period(training_raw, external_raw)
         X_external, y_external = prepare_training_data(args.external_validation_data, args.threshold_days)
         if y_external.nunique() < 2:
             raise ValueError("External validation data must contain both target classes.")
