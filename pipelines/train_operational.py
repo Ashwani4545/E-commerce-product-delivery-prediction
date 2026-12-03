@@ -105,6 +105,8 @@ def main():
     future = load_table(args.external_validation_data)
     if future.order_placed_at.min() <= train.order_placed_at.max():
         raise ValueError("External validation data must be a strictly later, non-overlapping time period.")
+    if set(train.order_id) & set(future.order_id):
+        raise ValueError("Training and external validation order IDs must not overlap.")
     split = int(len(train) * 0.8)
     if split < 2:
         raise ValueError("Not enough rows for a chronological 80/20 split.")
