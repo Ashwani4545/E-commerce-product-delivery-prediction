@@ -116,33 +116,6 @@ def prepare(raw: pd.DataFrame):
     return X, y, audit
 
 
-def build_model():
-    def make_one_hot():
-        # sparse_output is available in the project's supported sklearn range.
-        return OneHotEncoder(handle_unknown="ignore", min_frequency=5)
-
-    def make_preprocessor(X):
-        numeric = X.select_dtypes(include="number").columns.tolist()
-        categorical = [c for c in X.columns if c not in numeric]
-        transformers = []
-        if numeric:
-            transformers.append((
-                "numeric", SimpleImputer(strategy="median"), numeric
-            ))
-        if categorical:
-            transformers.append((
-                "categorical",
-                Pipeline([
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    ("onehot", make_one_hot()),
-                ]),
-                categorical,
-            ))
-        return ColumnTransformer(transformers)
-
-    return make_preprocessor
-
-
 def run(input_path: Path, output_path: Path):
     X, y, audit = prepare(load_data(input_path))
     cut = int(len(X) * 0.8)
@@ -152,7 +125,6 @@ def run(input_path: Path, output_path: Path):
     X_train, X_test = X.iloc[:cut], X.iloc[cut:]
     y_train, y_test = y.iloc[:cut], y.iloc[cut:]
 
-    preprocessor_factory = build_model()
     baseline = DummyRegressor(strategy="median")
     baseline.fit(np.zeros((len(y_train), 1)), y_train)
     baseline_pred = baseline.predict(np.zeros((len(y_test), 1)))
