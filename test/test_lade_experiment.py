@@ -30,7 +30,7 @@ def test_prepare_is_chronological_and_excludes_post_outcome_fields():
         "delivery_gps_lng": [126.5] * 4,
         "ds": [318] * 4,
     })
-    X, y, audit = prepare(raw)
+    X, y, audit = prepare(raw, minimum_rows=1)
     assert y.tolist() == [30.0, 30.0, 30.0, 30.0]
     assert audit["usable_rows"] == 4
     assert X.index.tolist() == [0, 1, 2, 3]
