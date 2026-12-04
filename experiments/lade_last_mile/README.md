@@ -18,7 +18,7 @@ The dataset describes last-mile courier task completion. It does **not** contain
 From the repository root:
 
 ```bash
-python -m pip install -r requirements-experiments.txt
+python -m pip install -r requirements.txt -r requirements-experiments.txt
 ```
 
 ## 2. Download the small pilot split
