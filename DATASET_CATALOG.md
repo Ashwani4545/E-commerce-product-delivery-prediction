@@ -25,6 +25,12 @@ Suggested experiment (keep separate from the current dispatch project):
 7. Compare a naive historical/time-of-day baseline with simple tree models before trying complex spatiotemporal models.
 8. Publish a separate report explicitly labelled **LaDe last-mile research experiment**. Do not merge its metrics with the current workbook's order-to-dispatch results.
 
+## Selected pilot acquisition: LaDe-D Jilin split
+
+The repository now uses the separately packaged [Cainiao-AI/LaDe-D dataset](https://huggingface.co/datasets/Cainiao-AI/LaDe-D) for the first reproducible pilot, rather than trying to use the mixed-schema CSV collection in the original LaDe repository. Its `delivery_jl` Parquet split contains approximately 31.4k rows and is small enough for a first local experiment. The documented fields include courier acceptance and delivery timestamps, stop-area attributes and courier identifiers. See the [dataset card and schema](https://huggingface.co/datasets/Cainiao-AI/LaDe-D).
+
+The experiment target is courier task duration: `delivery_time - accept_time`. It uses a chronological holdout and excludes delivery-time/GPS fields, acceptance GPS fields, courier/order identifiers and `ds` (delivery-date context) from predictors. It is a standalone last-mile ETA benchmark, not warehouse-dispatch validation. The code and local acquisition steps are in [experiments/lade_last_mile/README.md](experiments/lade_last_mile/README.md).
+
 ## Data acquisition procedure
 
 For each public source:
