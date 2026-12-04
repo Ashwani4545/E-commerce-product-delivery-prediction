@@ -46,7 +46,7 @@ def load_data(path: Path) -> pd.DataFrame:
     raise ValueError("Input must be CSV or Parquet. Install pyarrow for Parquet support.")
 
 
-def prepare(raw: pd.DataFrame):
+def prepare(raw: pd.DataFrame, minimum_rows: int = 100):
     required = {"accept_time", "delivery_time"}
     missing = sorted(required - set(raw.columns))
     if missing:
@@ -64,9 +64,9 @@ def prepare(raw: pd.DataFrame):
     positive_duration = df["target_minutes"].gt(0)
     usable = valid_timestamps & positive_duration
     df = df.loc[usable].copy()
-    if len(df) < 100:
+    if len(df) < minimum_rows:
         raise ValueError(
-            f"Only {len(df)} valid positive-duration rows; at least 100 required."
+            f"Only {len(df)} valid positive-duration rows; at least {minimum_rows} required."
         )
 
     X = pd.DataFrame(index=df.index)
