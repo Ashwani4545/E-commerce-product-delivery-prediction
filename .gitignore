@@ -13,3 +13,5 @@ models/*
 *.log
 .DS_Store
 test_sample_orders.csv
+data/external/
+reports/lade_last_mile_pilot.json
