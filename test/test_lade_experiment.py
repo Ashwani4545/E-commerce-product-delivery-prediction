@@ -17,8 +17,8 @@ def test_prepare_is_chronological_and_excludes_post_outcome_fields():
             "20210318110000", "20210318100000",
         ],
         "delivery_time": [
-            "20210318093000", "20210318083000",
-            "20210318113000", "20210318103000",
+            "20210318094000", "20210318081000",
+            "20210318115000", "20210318102000",
         ],
         "city": ["Jilin"] * 4,
         "region_id": [1, 1, 2, 2],
@@ -31,7 +31,7 @@ def test_prepare_is_chronological_and_excludes_post_outcome_fields():
         "ds": [318] * 4,
     })
     X, y, audit = prepare(raw, minimum_rows=1)
-    assert y.tolist() == [30.0, 30.0, 30.0, 30.0]
+    assert y.tolist() == [10.0, 40.0, 20.0, 50.0]
     assert audit["usable_rows"] == 4
     assert X.index.tolist() == [0, 1, 2, 3]
     assert "courier_id" not in X.columns
