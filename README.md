@@ -166,6 +166,10 @@ python -m analysis.validate_operational_data --orders data/orders.csv --events d
 
 Collect order-time information such as warehouse, carrier/service level, inventory availability, destination region, package characteristics and dispatch cutoff. Tracking events must include an authoritative `dispatched` timestamp. Historical warehouse/carrier features must use only information available before each prediction timestamp. Templates contain schemas only; no sample outcomes have been fabricated.
 
+## Separate public-data research experiment
+
+A reproducible [LaDe-D Jilin last-mile ETA experiment](experiments/lade_last_mile/README.md) is provided as a separate benchmark. It predicts courier task duration from acceptance time and stop-area attributes; it does **not** validate the main warehouse-dispatch target. Download the small public split locally with `python -m scripts.download_lade_pilot` after installing `requirements-experiments.txt`. Raw external data and generated reports are git-ignored.
+
 ## Limitations
 
 - Dataset provenance and representativeness are undocumented.
