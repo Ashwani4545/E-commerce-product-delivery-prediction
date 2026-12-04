@@ -24,7 +24,7 @@ jobs:
       - name: Run tests
         run: pytest -q
       - name: Compile application modules
-        run: python -m compileall -q api app analysis pipelines
+        run: python -m compileall -q api app analysis pipelines experiments scripts
       - name: Verify dispatch-target training evaluation
         run: python -m pipelines.train --data data/ecommerce_orders_processed.xlsx --output /tmp/dispatch_over_5_days_model.joblib --report /tmp/model_evaluation.json
       - name: Verify LaDe experiment CLI and downloader help
