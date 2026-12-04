@@ -7,7 +7,6 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from huggingface_hub import hf_hub_download
 
 REPO_ID = "Cainiao-AI/LaDe-D"
 FILENAME = "data/delivery_jl-00000-of-00001-a4fbefe3c368583c.parquet"
@@ -29,6 +28,11 @@ def main():
     )
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        from huggingface_hub import hf_hub_download
+    except ImportError as exc:
+        raise SystemExit("Install optional dependencies first: pip install -r requirements-experiments.txt") from exc
 
     downloaded = Path(hf_hub_download(
         repo_id=REPO_ID,
