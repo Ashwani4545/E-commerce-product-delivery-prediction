@@ -24,7 +24,7 @@ def parse_event_time(values: pd.Series) -> pd.Series:
     """Parse LaDe timestamps, including its yearless 'MM-DD HH:MM:SS' format."""
     text = values.astype("string").str.strip()
     compact = text.str.fullmatch(r"\d{14}", na=False)
-    month_day = text.str.fullmatch(r"\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}", na=False)
+    month_day = text.str.fullmatch(r"\d{2}-\d{2} \d{2}:\d{2}:\d{2}", na=False)
     parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
 
     if compact.any():
