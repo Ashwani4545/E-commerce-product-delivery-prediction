@@ -38,8 +38,7 @@ These results do not support a useful predictor. A single holdout is not a subst
 
 ## Risks and limitations
 
-- Dataset provenance and representativeness are undocumented.
-- Dataset provenance is undocumented and the data may be synthetic.
+- Dataset provenance and representativeness are undocumented; the dataset may be synthetic, but this has not been established.
 - Current features may not capture fulfilment or carrier conditions.
 - No external operational dataset is currently available. The repository now includes a separate operational feature builder, candidate-model training pipeline, independent future-period acceptance gate, aggregate API request metrics, and delayed-outcome monitoring script. These are scaffolding only until genuine data are supplied and the external validation gate passes.
 - The current results must not be generalized to a real retailer or logistics network.
