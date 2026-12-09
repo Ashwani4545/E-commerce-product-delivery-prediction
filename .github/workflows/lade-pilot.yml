@@ -1,0 +1,47 @@
+name: LaDe-D Last-Mile Pilot
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/lade-pilot.yml"
+      - "scripts/download_lade_pilot.py"
+      - "experiments/lade_last_mile/**"
+      - "requirements-experiments.txt"
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  run-lade-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-experiments.txt
+      - name: Download LaDe-D Jilin pilot
+        run: python -m scripts.download_lade_pilot
+      - name: Run leakage-aware ETA experiment
+        run: |
+          python -m experiments.lade_last_mile.run_eta_experiment \
+            --input data/external/lade_last_mile/raw/data/delivery_jl-00000-of-00001-a4fbefe3c368583c.parquet \
+            --output reports/lade_last_mile_pilot.json
+      - name: Upload experiment report and acquisition manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: lade-last-mile-pilot-results
+          path: |
+            reports/lade_last_mile_pilot.json
+            data/external/lade_last_mile/raw/download_manifest.json
+          if-no-files-found: error
+          retention-days: 30
