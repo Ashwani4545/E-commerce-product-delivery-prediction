@@ -6,7 +6,7 @@ Latest verified GitHub Actions run: [CI passed](https://github.com/Ashwani4545/E
 
 | # | Workstream | Repository work | Remaining dependency |
 |---:|---|---|---|
-| 1 | Genuine operational data | Source schemas, acquisition plan, ready-to-send [data export request](DATA_EXPORT_REQUEST.md), validation and dispatch-event feature builder are committed. | A source-system owner must provide real, authorized OMS/WMS/carrier records; no synthetic data will be substituted. |
+| 1 | Genuine operational data | Source schemas, acquisition plan, ready-to-send [data export request](DATA_EXPORT_REQUEST.md), [data-owner outreach template](DATA_OWNER_OUTREACH_TEMPLATE.md), validation and dispatch-event feature builder are committed. | A source-system owner must provide real, authorized OMS/WMS/carrier records; no synthetic data will be substituted. |
 | 2 | Business SLA confirmation | Dispatch semantics are documented; the current five-day target is explicitly marked analytical, not contractual. | Business owner must approve calendar/business-day clock, start event, exceptions and split-shipment policy. |
 | 3 | Operational feature engineering | Builder adds order-time warehouse/carrier/inventory/package features, as-of warehouse snapshots and strictly prior history. | Populate with real data and verify feature definitions with the source owner. |
 | 4 | Stronger model experiments | Five ML candidates plus a prior baseline; ROC-AUC, average precision and Brier score; separate operational trainer. | Current workbook remains near chance; operational model needs real enriched data. |
