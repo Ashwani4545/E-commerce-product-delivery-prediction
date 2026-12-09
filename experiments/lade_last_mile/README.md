@@ -2,6 +2,10 @@
 
 This is a **separate public-data research experiment**. It does not change or validate the repository's main order-to-warehouse-dispatch target.
 
+## Results
+
+See the committed [Jilin pilot results summary](../../reports/LADE_D_JILIN_PILOT_RESULTS.md) for the measured chronological holdout metrics and limitations. The downloadable JSON report and acquisition manifest are available from the [successful GitHub Actions run](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/48360965457).
+
 ## Dataset and target
 
 - Source: [Cainiao-AI/LaDe-D on Hugging Face](https://huggingface.co/datasets/Cainiao-AI/LaDe-D)
