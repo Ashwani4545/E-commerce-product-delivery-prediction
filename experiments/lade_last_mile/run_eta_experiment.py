@@ -122,6 +122,7 @@ def prepare(raw: pd.DataFrame, minimum_rows: int = 100):
         "features": list(X.columns),
         "excluded_fields": excluded,
         "chronological_sort": "accept_time ascending",
+        "timestamp_year_handling": "Source omits year; 2000 is a reference year for parsing only, not the observed collection year.",
     }
     return X, y, audit
 
