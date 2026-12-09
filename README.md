@@ -98,7 +98,7 @@ python -m analysis.validate_operational_data --orders data/orders.csv --events d
 python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv --threshold-days 5 --output data/operational_dispatch_model_table.csv --report reports/operational_dataset_build.json
 ```
 
-The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See the [data acquisition plan](DATA_ACQUISITION_PLAN.md), the ready-to-send [operational data export request](DATA_EXPORT_REQUEST.md), [public dataset catalogue](DATASET_CATALOG.md) and [target definition](TARGET_DEFINITION.md).
+The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See the [data acquisition plan](DATA_ACQUISITION_PLAN.md), the ready-to-send [operational data export request](DATA_EXPORT_REQUEST.md), [data-owner outreach email template](DATA_OWNER_OUTREACH_TEMPLATE.md), [public dataset catalogue](DATASET_CATALOG.md) and [target definition](TARGET_DEFINITION.md).
 
 ## Separate public-data benchmark: LaDe-D
 
@@ -166,7 +166,7 @@ Only genuine screenshots should be added after running the UI/API. See [screensh
 
 ## Operational data needed next
 
-Start with the [operational data export request](DATA_EXPORT_REQUEST.md), which specifies the fields, timestamp rules, privacy constraints, export manifest and go/no-go checks for a source-system owner. Use the blank source-data templates in `data/templates/` and validate genuine exports before modelling:
+Start with the [operational data export request](DATA_EXPORT_REQUEST.md), which specifies the fields, timestamp rules, privacy constraints, export manifest and go/no-go checks for a source-system owner. A [data-owner outreach email template](DATA_OWNER_OUTREACH_TEMPLATE.md) is available to initiate a legitimate data-access conversation. Use the blank source-data templates in `data/templates/` and validate genuine exports before modelling:
 
 ```bash
 python -m analysis.validate_operational_data --orders data/orders.csv --events data/tracking_events.csv --snapshots data/operational_snapshots.csv
