@@ -7,6 +7,7 @@ This is a **separate public-data research experiment**. It does not change or va
 - Source: [Cainiao-AI/LaDe-D on Hugging Face](https://huggingface.co/datasets/Cainiao-AI/LaDe-D)
 - Pilot split: `delivery_jl` (Jilin), approximately 31.4k records.
 - Target: `delivery_time - accept_time`, measured in minutes.
+- Source timestamps use `MM-DD HH:MM:SS` (the year is omitted in this split); the parser preserves month/day and time using a fixed reference year for duration calculations.
 - Evaluation: chronological 80/20 split, sorted by `accept_time`.
 - Baseline: training-period median duration.
 - Candidate: random-forest regressor using acceptance-time and stop-area attributes.
