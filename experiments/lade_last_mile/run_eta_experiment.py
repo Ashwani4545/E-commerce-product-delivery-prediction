@@ -21,20 +21,30 @@ from sklearn.preprocessing import OneHotEncoder
 
 
 def parse_event_time(values: pd.Series) -> pd.Series:
-    """Parse LaDe's 14-digit YYYYMMDDHHMMSS timestamps; accept ISO fallbacks."""
+    """Parse LaDe timestamps, including its yearless 'MM-DD HH:MM:SS' format."""
     text = values.astype("string").str.strip()
-    compact = text.str.fullmatch(r"\d{14}", na=False)
+    compact = text.str.fullmatch(r"\\d{14}", na=False)
+    month_day = text.str.fullmatch(r"\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}", na=False)
     parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
+
     if compact.any():
         parsed.loc[compact] = pd.to_datetime(
             text.loc[compact], format="%Y%m%d%H%M%S", errors="coerce"
         )
-    if (~compact).any():
-        parsed.loc[~compact] = pd.to_datetime(
-            text.loc[~compact], errors="coerce"
+    if month_day.any():
+        # LaDe-D stores month/day and time but omits the year. Use a fixed
+        # leap year so timestamps can be compared and durations calculated.
+        parsed.loc[month_day] = pd.to_datetime(
+            "2000-" + text.loc[month_day],
+            format="%Y-%m-%d %H:%M:%S",
+            errors="coerce",
+        )
+    remaining = ~(compact | month_day)
+    if remaining.any():
+        parsed.loc[remaining] = pd.to_datetime(
+            text.loc[remaining], errors="coerce"
         )
     return parsed
-
 
 def load_data(path: Path) -> pd.DataFrame:
     if not path.is_file():
