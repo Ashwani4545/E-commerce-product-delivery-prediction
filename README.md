@@ -100,6 +100,14 @@ python -m analysis.build_dispatch_dataset --orders data/orders.csv --events data
 
 The builder labels only orders with an authoritative dispatch event. Orders without a dispatch event are right-censored and excluded rather than being incorrectly labelled on-time. It joins the latest warehouse snapshot available at order placement and computes warehouse/carrier history only from earlier dispatch outcomes. For an independent future-period table, pass the earlier training period as `--history-orders` and `--history-events` so lagged history is available without leaking future outcomes. See [data acquisition plan](DATA_ACQUISITION_PLAN.md), [public dataset catalogue](DATASET_CATALOG.md) and [target definition](TARGET_DEFINITION.md).
 
+## Separate public-data benchmark: LaDe-D
+
+A separate Jilin last-mile courier-duration pilot is included as a research benchmark. It predicts courier acceptance-to-delivery duration, **not** the main order-to-warehouse-dispatch target. On its chronological 80/20 holdout, the Random Forest achieved 81.10-minute MAE versus 105.37 minutes for the training-median baseline (23.04% lower MAE). This one-city result is exploratory and does not validate the main project model.
+
+- [Experiment methodology and reproducibility](experiments/lade_last_mile/README.md)
+- [Measured pilot results and limitations](reports/LADE_D_JILIN_PILOT_RESULTS.md)
+- [Successful experiment workflow and downloadable artifact](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/48361345259)
+
 ## Project readiness
 
 Track the seven workstreams and their remaining external dependencies in [PROJECT_READINESS.md](PROJECT_READINESS.md).
