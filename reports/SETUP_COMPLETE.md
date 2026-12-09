@@ -1,22 +1,31 @@
-# Order-to-Dispatch Project Readiness Report
+# Project setup and readiness summary
 
-## Current status: application scaffold ready; predictive model not validated
+This document supersedes the original setup checklist. It records the current verified repository state rather than claiming that a model or hosted service is ready.
 
-This repository contains a reproducible data-preparation and model-evaluation pipeline, a FastAPI service, a Streamlit client, Docker configuration, tests and a GitHub Actions workflow.
+## Implemented
 
-The supplied dataset has 10,000 rows and 17 columns. The project owner confirmed that `shipping_date` is the warehouse dispatch date. The canonical target `dispatch_over_5_days` is 1 when the whole-day difference between dispatch and order placement exceeds five days. The workbook's `delivery_delayed` is a legacy source-column name for this dispatch target.
+- Python data validation, feature engineering and model evaluation workflows.
+- FastAPI API and Streamlit UI scaffolding.
+- Dockerfiles, Docker Compose and a Render Blueprint.
+- Unit tests and GitHub Actions CI.
+- A separate LaDe-D last-mile research benchmark, clearly isolated from the main dispatch target.
+- Operational data templates, validation and leakage-aware feature builder.
+- Data acquisition plan, [data export request](../DATA_EXPORT_REQUEST.md) and [outreach template](../DATA_OWNER_OUTREACH_TEMPLATE.md).
 
-A chronological 80/20 holdout was used. Logistic Regression, Random Forest and Extra Trees scored approximately 0.49–0.51 ROC-AUC, close to chance. The majority baseline achieved 72.1% accuracy by predicting every order as within-five-days-to-dispatch, but had zero recall for orders taking more than five days to dispatch.
+## Not yet completed / not verified
 
-## Deployment decision
+- No validated order-to-dispatch model artifact is approved or committed.
+- No live Render deployment has been verified.
+- No genuine operational OMS/WMS/carrier export has been supplied.
+- No independent future-period validation on genuine operational data has passed.
+- Durable production monitoring, alerting, authentication and operational ownership are not configured.
 
-No trained model is shipped or claimed to be production-ready. The training script enforces a minimum ROC-AUC of 0.55 and a minimum 0.02 improvement over the majority baseline before writing a model artifact.
+## Runtime behavior
 
-## Remaining requirements
+The API can run without a model. `/health` can return HTTP 200 while `/ready` and `/predict` return HTTP 503. This is intentional and must not be described as a working prediction service.
 
-- Obtain representative order-time operational features and independent validation data.
+## Current evidence and next action
 
-- Validate against a later and independent dataset.
-- Reassess calibration and business-specific false-positive/false-negative costs.
+The supplied workbook's checkout-time features perform close to chance on the chronological holdout. The next substantive requirement is genuine, authorized operational data with order timestamps, authoritative fulfilment events and historical warehouse snapshots.
 
-See [model evaluation](model_evaluation.md) for the complete metrics and [deployment instructions](DEPLOYMENT.md) for running the application.
+Read [model evaluation](model_evaluation.md), [deployment guide](DEPLOYMENT.md), [deployment readiness report](DEPLOYMENT_REPORT.md) and the root [README](../README.md) before presenting deployment or model claims.
