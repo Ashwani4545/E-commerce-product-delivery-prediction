@@ -1,12 +1,12 @@
 # Seven-task project readiness tracker
 
-Last reviewed: 2026-12-03
+Last reviewed: 2026-12-09
 
-Latest verified GitHub Actions run: [26 tests passed; training/evaluation and feature audit successful](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/47170611024).
+Latest verified GitHub Actions run: [CI passed](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/48361776142). The separate [LaDe-D pilot workflow also passed](https://github.com/Ashwani4545/E-commerce-product-delivery-prediction/actions/runs/48361345259).
 
 | # | Workstream | Repository work | Remaining dependency |
 |---:|---|---|---|
-| 1 | Genuine operational data | Source schemas, acquisition plan, validation and dispatch-event feature builder are committed. | Export real, authorized OMS/WMS/carrier records; no synthetic data will be substituted. |
+| 1 | Genuine operational data | Source schemas, acquisition plan, ready-to-send [data export request](DATA_EXPORT_REQUEST.md), validation and dispatch-event feature builder are committed. | A source-system owner must provide real, authorized OMS/WMS/carrier records; no synthetic data will be substituted. |
 | 2 | Business SLA confirmation | Dispatch semantics are documented; the current five-day target is explicitly marked analytical, not contractual. | Business owner must approve calendar/business-day clock, start event, exceptions and split-shipment policy. |
 | 3 | Operational feature engineering | Builder adds order-time warehouse/carrier/inventory/package features, as-of warehouse snapshots and strictly prior history. | Populate with real data and verify feature definitions with the source owner. |
 | 4 | Stronger model experiments | Five ML candidates plus a prior baseline; ROC-AUC, average precision and Brier score; separate operational trainer. | Current workbook remains near chance; operational model needs real enriched data. |
@@ -20,7 +20,7 @@ The supplied 10,000-row workbook was re-evaluated with five candidate classifier
 
 ## Manual GitHub presentation steps
 
-The connected GitHub integration used for this work can update repository files but does not expose repository About metadata editing. Apply the suggested description and topics in REPOSITORY_ABOUT.md manually. Add genuine screenshots only after running the application; see docs/screenshots/README.md.
+The repository About description still needs a manual update because the connected GitHub integration does not expose repository metadata editing. Apply the suggested description and topics in [REPOSITORY_ABOUT.md](REPOSITORY_ABOUT.md); remove the inaccurate “Live Deployment” wording. Add genuine screenshots only after running the application; see docs/screenshots/README.md.
 
 ## Release rule
 
